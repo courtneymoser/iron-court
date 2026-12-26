@@ -111,8 +111,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 const RELEASES = [
+  { v: '2.6', date: '2026-12-26', notes: ['You can now delete completed workouts (tap the workout, then Delete). Useful for clearing test entries. Deleting removes it from totals and season bests.'] },
   { v: '2.5', date: '2026-12-26', notes: ['Descending 100s free now records the lowest interval you made and how many 100s you swam.', 'January Revolutions card on Today (January only): one square per day, a day counts at 500 m on the row or ski (bike counts half). Add rows, skis and rides as workouts, or Sync from Concept2.'] },
   { v: '2.4', date: '2026-12-26', notes: ['Swim tests (5 x 100 free, 5 x 100 back, 10 x 50 kick free, 10 x 50 kick back) now record the lowest send-off interval you can hold for every rep, for example 1:35. Lower is better, and Maxes shows the best interval.'] },
   { v: '2.3', date: '2026-12-26', notes: ['Timer: tap the ⏱ button for a countdown (presets or your own time) or a stopwatch.', 'Rest timer starts by itself when you tick a set, using the exercise\u2019s rest time (or your default for lifts). Supersets rest after the last exercise in the group.', 'The screen stays awake while a timer runs, and a beep plays when rest is over (the app must be open; iPhone web apps cannot sound an alarm while locked).', 'More has switches for auto-start and the default rest time.'] },
@@ -462,7 +463,7 @@ function wcard(w, opts = {}) {
       <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
       ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
-      ${sel && !w.done ? `<div class="row" style="margin-top:8px"><input type="date" data-move="${w.id}" value="${w.date}"><button class="sm warn" data-act="del" data-id="${w.id}">Delete</button></div>` : ''}
+      ${sel ? `<div class="row" style="margin-top:8px">${w.done ? '' : `<input type="date" data-move="${w.id}" value="${w.date}">`}<button class="sm warn" data-act="del" data-id="${w.id}">Delete${w.done ? ' (completed)' : ''}</button></div>` : ''}
     </div></div>`;
 }
 function stripTags(h) { return h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -673,7 +674,7 @@ document.addEventListener('click', async ev => {
   if (a === 'tm-stop') return timerStop();
   if (a === 'tm-again') return timerStart(TM.total, TM.label);
   if (a === 'sel') { if (ev.target.closest('input,button,select,textarea')) return; UI.sel = UI.sel === d.id ? null : d.id; return render(); }
-  if (a === 'del') { if (confirm('Delete this workout?')) { S.workouts = S.workouts.filter(w => w.id !== d.id); UI.sel = null; save(); render(); } return; }
+  if (a === 'del') { const dw = W(d.id); if (confirm(dw && dw.done ? 'This workout is completed. Delete it and its logged results? This also removes it from your totals and season bests.' : 'Delete this workout?')) { S.workouts = S.workouts.filter(w => w.id !== d.id); UI.sel = null; save(); render(); } return; }
   if (a === 'totoday') { const w = W(d.id); w.date = todayStr(); save(); return render(); }
   if (a === 'reopen') { const w = W(d.id); if (w.date !== todayStr()) return toast('Only today\u2019s workouts can be reopened.'); w.done = false; save(); return render(); }
   if (a === 'chk') {
