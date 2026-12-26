@@ -80,16 +80,43 @@ td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
 th{color:var(--mute);font-weight:500;font-size:12px}
 td.r,th.r{text-align:right}
 code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card2);padding:1px 5px;border-radius:5px}
+
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 6px;font-weight:700}
+.ex{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 12px;margin-top:8px}
+.ex.linked{border-left:4px solid var(--acc)}
+.exh{cursor:pointer;gap:8px}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:99px;background:var(--acc);color:#04201c;font-weight:700;font-size:13px;padding:0 6px}
+.donepill{min-height:32px;padding:3px 12px;border-radius:99px;font-size:14px}
+.donepill.on{background:var(--acc);color:#04201c;border-color:var(--acc)}
+.sethead{display:grid;grid-template-columns:34px 1fr 1fr 46px;gap:8px;font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
+.set3{display:grid;grid-template-columns:34px 1fr 1fr 46px;gap:8px;align-items:center;margin-top:6px}
+.set2{display:flex;gap:8px;align-items:center;margin-top:6px}
+.set2 input{flex:1}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:99px;background:var(--line);color:var(--text);font-size:13px;font-weight:600}
+.set3 input{text-align:center;padding:8px 4px}
+.chk{border-radius:99px;width:44px;min-width:44px;height:44px}
+
+.tmfab{position:fixed;right:14px;bottom:calc(76px + var(--sab));width:50px;height:50px;border-radius:99px;z-index:6;font-size:22px;padding:0;background:var(--card);box-shadow:0 4px 16px #0005}
+.tmbar{position:fixed;left:10px;right:10px;bottom:calc(72px + var(--sab));z-index:7;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 10px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px #0006}
+.tmbar b.tv{font-size:26px;font-variant-numeric:tabular-nums;min-width:70px}
+.tmbar.over{background:var(--acc);color:#04201c}.tmbar.over .mute{color:#04201c}
+.tmpanel{position:fixed;left:10px;right:10px;bottom:calc(72px + var(--sab));z-index:7;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 6px 24px #0006}
+.tmpanel .grid3{margin:8px 0}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <nav id="nav"></nav>
+<div id="timer"></div>
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.5';
 const RELEASES = [
+  { v: '2.5', date: '2026-12-26', notes: ['Descending 100s free now records the lowest interval you made and how many 100s you swam.', 'January Revolutions card on Today (January only): one square per day, a day counts at 500 m on the row or ski (bike counts half). Add rows, skis and rides as workouts, or Sync from Concept2.'] },
+  { v: '2.4', date: '2026-12-26', notes: ['Swim tests (5 x 100 free, 5 x 100 back, 10 x 50 kick free, 10 x 50 kick back) now record the lowest send-off interval you can hold for every rep, for example 1:35. Lower is better, and Maxes shows the best interval.'] },
+  { v: '2.3', date: '2026-12-26', notes: ['Timer: tap the ⏱ button for a countdown (presets or your own time) or a stopwatch.', 'Rest timer starts by itself when you tick a set, using the exercise\u2019s rest time (or your default for lifts). Supersets rest after the last exercise in the group.', 'The screen stays awake while a timer runs, and a beep plays when rest is over (the app must be open; iPhone web apps cannot sound an alarm while locked).', 'More has switches for auto-start and the default rest time.'] },
+  { v: '2.2', date: '2026-12-26', notes: ['Today now works like a checklist: every exercise (lift, swim, erg, core) shows its sets with tick circles, and you can enter reps and weight per set.', 'Exercises group into sections (Primer, Primary, Super Set) with lettered superset labels, rest times and targets. Tap a header to collapse it.', 'Per exercise: Done pill (ticks every set), + / - set, + warm-up set, Substitute, and a progress count.', 'Plans can include rep ranges like 3x8-12 and non-lift workouts with their own exercise lists.'] },
   { v: '2.1', date: '2026-12-26', notes: ['Concept2 Sync: paste your personal Logbook token in More, then tap Sync to pull new rows, skis and bikes. CSV import still works.', 'Release notes added under More.', 'Your token stays on this phone and is left out of backups.'] },
   { v: '2.0', date: '2026-12-26', notes: ['Renamed to Swim. Lift. Erg.', 'Plan tab: rolling 6-week view, weeks run Monday to Sunday, drag a workout to move it (or use the date picker).', 'Today: enter actuals and add-ons, then Confirm complete. Completed workouts lock.', 'Cardio tab removed. Swim and erg are logged as workouts.', 'Maxes tab now shows season bests (May 1 to Apr 30): 6 swim tests, 5 lifts, 6 erg distances for Row and Ski.', 'Archives: totals by week, month and season, plus season bests.', 'Working maxes (which set planned loads) moved to More.', 'Holiday Challenge tracker retired.', 'Load plans by pasting JSON in More.'] },
   { v: '1.0', date: '2026-12', notes: ['First version (Iron Court): training maxes, % based loads, Dec 28 to Feb 7 Power + Strength block, logging, Concept2 CSV import.'] }
@@ -137,11 +164,11 @@ const TYPES = {
 const MACH = { row: 'Row', ski: 'SkiErg', bike: 'BikeErg' };
 const SWIM_TESTS = [
   { key: 'swim30', name: '30-minute timed swim', kind: 'dist' },
-  { key: 'swim5x100free', name: '5 x 100 free', kind: 'avg', reps: 5, each: 100 },
-  { key: 'swim5x100back', name: '5 x 100 backstroke', kind: 'avg', reps: 5, each: 100 },
-  { key: 'kick10x50free', name: '10 x 50 kick free', kind: 'avg', reps: 10, each: 50 },
-  { key: 'kick10x50back', name: '10 x 50 kick back', kind: 'avg', reps: 10, each: 50 },
-  { key: 'desc100free', name: 'Descending 100s free (start on 2:00)', kind: 'final', each: 100 }
+  { key: 'swim5x100free', name: '5 x 100 free', kind: 'interval', reps: 5, each: 100 },
+  { key: 'swim5x100back', name: '5 x 100 backstroke', kind: 'interval', reps: 5, each: 100 },
+  { key: 'kick10x50free', name: '10 x 50 kick free', kind: 'interval', reps: 10, each: 50 },
+  { key: 'kick10x50back', name: '10 x 50 kick back', kind: 'interval', reps: 10, each: 50 },
+  { key: 'desc100free', name: 'Descending 100s free (start on 2:00)', kind: 'desc', each: 100 }
 ];
 const ERG_DISTS = [100, 500, 1000, 2000, 5000, 21097];
 const ergLabel = d => d === 21097 ? '21,097 m (half marathon)' : `${fmtNum(d)} m`;
@@ -162,25 +189,26 @@ function parseScheme(str, hasTm) {
   const out = [];
   for (const raw of String(str || '').split(',')) {
     const t = raw.trim(); if (!t) continue;
-    const m = t.match(/^(?:(\d+)\s*x\s*)?(\d+)(\+)?(?:\s*@\s*(\d+(?:\.\d+)?)\s*(%|lb|kg)?)?$/i);
+    const m = t.match(/^(?:(\d+)\s*x\s*)?(\d+(?:-\d+)?)(\+)?(?:\s*@\s*(\d+(?:\.\d+)?)\s*(%|lb|kg)?)?$/i);
     if (!m) { out.push({ bad: t }); continue; }
     const unit = m[4] == null ? null : (m[5] || (hasTm ? '%' : 'lb')).toLowerCase();
-    for (let i = 0; i < +(m[1] || 1); i++) out.push({ reps: +m[2], plus: !!m[3], pct: unit === '%' ? +m[4] : null, fixed: unit && unit !== '%' ? +m[4] : null });
+    for (let i = 0; i < +(m[1] || 1); i++) out.push({ reps: /-/.test(m[2]) ? m[2] : +m[2], plus: !!m[3], pct: unit === '%' ? +m[4] : null, fixed: unit && unit !== '%' ? +m[4] : null });
   }
   return out;
 }
 function entryFromSpec(sp) {
-  const parsed = parseScheme(sp.scheme || '', !!sp.tm);
+  const parsed = sp.scheme ? parseScheme(sp.scheme, !!sp.tm) : Array.from({ length: sp.count || 3 }, () => ({ reps: '', plus: false, pct: null, fixed: null }));
   const bad = parsed.find(p => p.bad);
   if (bad) throw new Error(`Can't read "${bad.bad}" in ${sp.name}`);
   return { name: sp.name, tm: sp.tm || null, pr: sp.pr || null, noE1rm: !!sp.noE1rm, min: sp.min || 0, note: sp.note || '',
-    sets: parsed.map(p => ({ reps: p.reps, plus: p.plus, pct: p.pct, fixed: p.fixed, w: '', r: '', done: false })) };
+    section: sp.section || '', group: sp.group || '', rest: sp.rest || '', kind: ['lift', 'reps', 'time', 'check'].includes(sp.kind) ? sp.kind : 'lift', target: sp.target || '',
+    sets: parsed.map(p => ({ reps: p.reps, plus: p.plus, pct: p.pct, fixed: p.fixed, w: '', r: '', t: '', done: false })) };
 }
 function newWorkout(o) {
   return Object.assign({ id: uid(), date: todayStr(), type: 'other', title: '', desc: '', addon: false, done: false, doneAt: null, entries: [], machine: null, test: null, act: {} }, o);
 }
 function blankEntry(name, pr) {
-  return { name, tm: null, pr: pr || null, noE1rm: false, min: 0, note: '', sets: [0, 1, 2].map(() => ({ reps: '', plus: false, pct: null, fixed: null, w: '', r: '', done: false })) };
+  return { name, tm: null, pr: pr || null, noE1rm: false, min: 0, note: '', section: '', group: '', rest: '', kind: 'lift', target: '', sets: [0, 1, 2].map(() => ({ reps: '', plus: false, pct: null, fixed: null, w: '', r: '', t: '', done: false })) };
 }
 
 /* Starter block: the Dec 28 - Feb 7 Power + Strength plan (Wed and Sat) */
@@ -222,7 +250,7 @@ function starterWorkouts() {
 
 /* ================= state, migration ================= */
 const KEY2 = 'slerg.v2', KEY1 = 'trainlog.v1';
-function freshState() { return { v: 2, settings: { round: 5, tmPct: 100, c2: { token: '', lastSync: '' } }, tms: {}, workouts: starterWorkouts() }; }
+function freshState() { return { v: 2, settings: { round: 5, tmPct: 100, autoRest: true, defaultRest: 90, c2: { token: '', lastSync: '' } }, tms: {}, workouts: starterWorkouts() }; }
 function cardioToWorkout(c) {
   const swim = c.type === 'swim', date = c.date.slice(0, 10);
   const w = newWorkout({ date, type: swim ? 'swim' : 'erg', machine: swim ? null : c.type, title: swim ? 'Swim' : MACH[c.type], addon: true, done: true, doneAt: c.date, cid: c.id,
@@ -250,7 +278,7 @@ function load() {
   return freshState();
 }
 let S = load();
-let UI = { tab: 'today', toast: '', sel: null, form: null, open: {}, arch: 'weeks', archOpen: {}, msg: '' };
+let UI = { col: {}, tab: 'today', toast: '', sel: null, form: null, open: {}, arch: 'weeks', archOpen: {}, msg: '' };
 function save() { try { localStorage.setItem(KEY2, JSON.stringify(S)); } catch (e) { toast('Could not save: storage full or blocked'); } }
 function toast(msg) { UI.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { UI.toast = ''; render(); }, 3500); }
 
@@ -271,6 +299,10 @@ function rx(set, e) {
   if (set.pct != null) { const tm = e.tm && tmVal(e.tm); return tm ? Math.max(roundTo(tm * set.pct / 100, S.settings.round), e.min || 0) : null; }
   return set.fixed ?? null;
 }
+function tickDefaults(s, e) {
+  if (s.w === '' && rx(s, e) != null) s.w = rx(s, e);
+  if (s.r === '' && /^\d+$/.test(String(s.reps))) s.r = s.reps;
+}
 function setsSummary(e) {
   const parts = []; let prev = null;
   for (const s of e.sets) {
@@ -279,7 +311,8 @@ function setsSummary(e) {
   }
   return parts.map(x => `${x.n}×${x.s.reps || '?'}${x.s.plus ? '+' : ''}${x.p != null ? ' @ ' + fmtW(x.p) : x.s.pct != null ? ' @ ' + x.s.pct + '%' : ''}`).join(', ');
 }
-function liftLog(e) { return e.sets.filter(s => s.done && +s.w > 0 && +s.r > 0).map(s => `${fmtW(+s.w)}×${s.r}`).join(', '); }
+function liftLog(e) { return e.sets.filter(s => s.done).map(s => (+s.w > 0 && +s.r > 0) ? `${fmtW(+s.w)}×${s.r}` : +s.r > 0 ? `${s.r} reps` : s.t ? String(s.t) : '✓').join(', '); }
+function entriesLog(w) { return w.entries.map(e => liftLog(e) ? `<div><b>${esc(e.name)}</b> <span class="mute">${esc(liftLog(e))}</span></div>` : '').join(''); }
 function lastTime(name, beforeId) {
   const done = S.workouts.filter(w => w.done && w.type === 'lift' && w.id !== beforeId).sort((a, b) => a.date < b.date ? 1 : -1);
   for (const w of done) {
@@ -297,7 +330,7 @@ function bestE1rm(name, days = 120) {
     for (const e of w.entries) {
       if (e.tm !== name || e.noE1rm) continue;
       for (const st of e.sets) {
-        if (!st.done || !(+st.w > 0) || !(+st.r > 0)) continue;
+        if (st.warm || !st.done || !(+st.w > 0) || !(+st.r > 0)) continue;
         const v = e1rm(+st.w, +st.r); if (!best || v > best.v) best = { v, w: +st.w, r: +st.r, date: w.date };
       }
     }
@@ -324,7 +357,7 @@ function bestsFor(season) {
       for (const e of w.entries) {
         const key = e.pr || prFromName(e.name); if (!key) continue;
         for (const s of e.sets) {
-          if (!s.done || !(+s.w > 0) || !(+s.r >= 1)) continue;
+          if (s.warm || !s.done || !(+s.w > 0) || !(+s.r >= 1)) continue;
           const c = out.lifts[key];
           if (!c || +s.w > c.w || (+s.w === c.w && +s.r > c.r)) out.lifts[key] = { w: +s.w, r: +s.r, date: w.date };
         }
@@ -332,7 +365,14 @@ function bestsFor(season) {
     } else if (w.type === 'swim' && w.test) {
       const t = SWIM_TESTS.find(x => x.key === w.test); if (!t) continue; const a = w.act; let v = null, disp = '';
       if (t.kind === 'dist' && a.m > 0) { v = a.m / YD; disp = `${fmtNum(v)} yd`; }
-      else if (t.kind === 'avg' && (a.times || []).length) { v = a.times.reduce((x, y) => x + y, 0) / a.times.length; disp = `${fmtT(v)} avg per ${t.each}`; }
+      else if (t.kind === 'interval') {
+        v = a.interval ? parseT(a.interval) : ((a.times || []).length ? Math.round(a.times.reduce((x, y) => x + y, 0) / a.times.length) : null);
+        if (!(v > 0)) continue; disp = `${fmtHMS(v)} interval`;
+      }
+      else if (t.kind === 'desc') {
+        v = a.interval ? parseT(a.interval) : ((a.times || []).length ? a.times[a.times.length - 1] : null);
+        if (!(v > 0)) continue; disp = `${fmtHMS(v)} interval`;
+      }
       else if (t.kind === 'final' && (a.times || []).length) { v = a.times[a.times.length - 1]; disp = `${fmtT(v)} final 100`; }
       if (v == null) continue;
       const better = t.kind === 'dist' ? (c => !c || v > c.v) : (c => !c || v < c.v);
@@ -355,7 +395,9 @@ function computeActuals(w) {
   const a = w.act;
   if (w.type === 'swim') {
     const t = SWIM_TESTS.find(x => x.key === w.test);
-    if (t && t.kind === 'dist') { const yd = parseFloat(a.dist); if (!(yd > 0)) return 'Enter the yards you swam.'; a.m = yd * YD; a.sec = 1800; }
+    if (t && t.kind === 'interval') { const iv = parseT(a.interval); if (!(iv >= 20)) return `Enter the lowest interval you held for all ${t.reps} reps, like 1:35.`; a.m = t.reps * t.each * YD; a.sec = iv * t.reps; }
+    else if (t && t.kind === 'desc') { const iv = parseT(a.interval), n = parseInt(a.count); if (!(iv >= 20)) return 'Enter the lowest interval you reached, like 1:35.'; if (!(n >= 2)) return 'Enter how many 100s you swam.'; a.m = n * 100 * YD; a.sec = n * iv; }
+    else if (t && t.kind === 'dist') { const yd = parseFloat(a.dist); if (!(yd > 0)) return 'Enter the yards you swam.'; a.m = yd * YD; a.sec = 1800; }
     else if (t) {
       const times = String(a.timesStr || '').split(/[,;\s]+/).filter(Boolean).map(parseT);
       if (!times.length || times.some(x => !(x > 0))) return 'Enter times like 1:32.5, 1:31, 1:30.2 (one per rep).';
@@ -377,8 +419,8 @@ function computeActuals(w) {
   return null;
 }
 function completeWorkout(w) {
+  for (const e of w.entries) for (const s of e.sets) if (!s.done && +s.w > 0 && +s.r > 0) s.done = true;
   if (w.type === 'lift') {
-    for (const e of w.entries) for (const s of e.sets) if (!s.done && +s.w > 0 && +s.r > 0) s.done = true;
     if (!w.entries.some(e => e.sets.some(s => s.done)) && !confirm('No sets are logged. Mark complete anyway?')) return;
   } else { const err = computeActuals(w); if (err) return toast(err); }
   w.done = true; w.doneAt = new Date().toISOString(); save(); render();
@@ -395,19 +437,21 @@ function render() {
 }
 const sorted = list => list.slice().sort((a, b) => a.addon === b.addon ? 0 : a.addon ? 1 : -1);
 function planSummary(w) {
-  if (w.type === 'lift') return w.entries.map(e => `<div><b>${esc(e.name)}</b> <span class="mute">${esc(setsSummary(e))}</span></div>`).join('');
-  return `<div class="mute">${esc(w.desc || '')}</div>`;
+  const ex = w.entries.map(e => `<div><b>${esc(e.name)}</b> <span class="mute">${esc(e.target || setsSummary(e))}</span></div>`).join('');
+  return w.type === 'lift' ? ex : `<div class="mute">${esc(w.desc || '')}</div>${ex}`;
 }
 function doneSummary(w) {
   if (w.type === 'lift') {
-    const t = totalsOf([w]); return `<div class="mute">${fmtNum(t.lbs)} lb lifted</div>` + w.entries.map(e => liftLog(e) ? `<div><b>${esc(e.name)}</b> <span class="mute">${esc(liftLog(e))}</span></div>` : '').join('');
+    const t = totalsOf([w]); return `<div class="mute">${fmtNum(t.lbs)} lb lifted</div>` + entriesLog(w);
   }
   const a = w.act; let s = '';
   if (w.type === 'swim') s = `${fmtNum(a.m / YD)} yd (${fmtNum(a.m)} m)${a.sec ? ' · ' + fmtHMS(a.sec) : ''}`;
   else if (w.type === 'erg') s = `${MACH[w.machine] || 'Erg'} ${fmtNum(a.m)} m${a.sec ? ' · ' + fmtT(a.sec) + (w.machine !== 'bike' ? ' · ' + pace500(a.sec, a.m) + '/500m' : '') : ''}`;
   else s = `${Math.round((a.sec || 0) / 60)} min`;
   if (a.times && a.times.length) s += ` · ${a.times.map(fmtT).join(', ')}`;
-  return `<div class="mute">${esc(s)}</div>${a.notes ? `<div class="mute">${esc(a.notes)}</div>` : ''}`;
+  if (a.interval) s += ` · ${a.interval} interval`;
+  if (a.count) s += ` · ${a.count} × 100`;
+  return `<div class="mute">${esc(s)}</div>${entriesLog(w)}${a.notes ? `<div class="mute">${esc(a.notes)}</div>` : ''}`;
 }
 function wcard(w, opts = {}) {
   const t = TYPES[w.type];
@@ -416,7 +460,7 @@ function wcard(w, opts = {}) {
     ${w.done || opts.noDrag ? '<div class="handle" style="opacity:.25">✓</div>' : '<div class="handle" data-handle title="Drag to another day">⠿</div>'}
     <div class="body" data-act="sel" data-id="${w.id}">
       <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
-      ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : w.type === 'lift' ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
+      ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
       ${sel && !w.done ? `<div class="row" style="margin-top:8px"><input type="date" data-move="${w.id}" value="${w.date}"><button class="sm warn" data-act="del" data-id="${w.id}">Delete</button></div>` : ''}
     </div></div>`;
@@ -450,41 +494,89 @@ function vForm() {
     ${planned ? `<label>Description</label><textarea data-form="desc" placeholder="What is planned?">${esc(f.desc)}</textarea>` : ''}
     <div class="row" style="margin-top:10px"><button class="pri sp" data-act="form-save">Add</button><button data-act="form-cancel">Cancel</button></div></div>`;
 }
+function janCard() {
+  const now = new Date(); if (now.getMonth() !== 0) return '';
+  const y = now.getFullYear(), td = todayStr(), meters = {};
+  for (const w of S.workouts) if (w.done && w.type === 'erg' && w.act && w.act.m && w.date.startsWith(y + '-01')) meters[w.date] = (meters[w.date] || 0) + (w.machine === 'bike' ? w.act.m / 2 : w.act.m);
+  let ok = 0, dots = '';
+  for (let d = 1; d <= 31; d++) {
+    const ds = `${y}-01-${pad(d)}`, good = (meters[ds] || 0) >= 500, past = ds < td, isT = ds === td;
+    if (good && ds <= td) ok++;
+    dots += `<span title="Jan ${d}" style="width:20px;height:20px;border-radius:5px;font-size:10px;display:inline-flex;align-items:center;justify-content:center;${good ? 'background:var(--acc);color:#04201c' : past ? 'background:var(--bad);color:#fff' : 'background:var(--card2);color:var(--mute)'}${isT ? ';outline:2px solid var(--text)' : ''}">${d}</span>`;
+  }
+  const tm = meters[td] || 0;
+  return `<div class="card"><div class="row"><b class="sp">January Revolutions</b><span class="pill ${tm >= 500 ? 'ok' : ''}">${ok} of ${now.getDate()} days</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${dots}</div>
+    <div class="mute" style="margin-top:8px">${tm >= 500 ? 'Today counted.' : `Today: ${fmtNum(500 - tm)} m to go on the row or ski (bike counts half, so 1,000 m).`}${now.getDate() <= 10 ? ' Choose your goal on Concept2\u2019s Challenges page by Jan 10.' : ''}</div></div>`;
+}
 function vToday() {
   const td = todayStr(), ws = planWeekStart();
   const todays = sorted(S.workouts.filter(w => w.date === td));
   const missed = S.workouts.filter(w => !w.done && !w.addon && w.date >= ws && w.date < td);
   return `<div class="brand">Swim. Lift. Erg.</div><h1>Today</h1><div class="mute" style="margin-bottom:10px">${fmtShort(td)}</div>
-  ${UI.form && UI.form.ctx === 'today' ? vForm() : '<button class="sm" data-act="form-open" data-ctx="today" style="width:100%;margin-bottom:12px">+ Add add-on</button>'}
+  ${janCard()}${UI.form && UI.form.ctx === 'today' ? vForm() : '<button class="sm" data-act="form-open" data-ctx="today" style="width:100%;margin-bottom:12px">+ Add add-on</button>'}
   ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Add add-on to log a workout, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
 function actField(w, key, label, ph, type = 'text', extra = '') {
   return `<div><label>${label}</label><input ${type === 'number' ? 'type="number" inputmode="decimal" step="any"' : 'type="text"'} data-wid="${w.id}" data-a="${key}" value="${esc(w.act[key] ?? '')}" placeholder="${esc(ph || '')}" ${extra}></div>`;
 }
+function exLabelMap(w) {
+  const map = []; let num = 0, lastG = null, letter = 0;
+  w.entries.forEach((e, i) => {
+    if (e.group && e.group === lastG) { letter++; } else { num++; letter = 0; }
+    lastG = e.group || null;
+    const inGroup = e.group && (w.entries[i + 1] && w.entries[i + 1].group === e.group || letter > 0);
+    map.push(inGroup ? `${num}${String.fromCharCode(65 + letter)}` : String(num));
+  });
+  return map;
+}
+function vEntries(w) {
+  const labels = exLabelMap(w); let lastSec = null, html = '';
+  w.entries.forEach((e, ei) => {
+    const sec = e.section || '';
+    if (sec && sec !== lastSec) html += `<div class="sec">${esc(sec)}</div>`;
+    lastSec = sec;
+    const tot = e.sets.length, done = e.sets.filter(x => x.done).length, all = tot > 0 && done === tot;
+    const key = w.id + ':' + ei, collapsed = UI.col[key] ?? all;
+    const tm = e.tm && tmVal(e.tm), lt = lastTime(e.name, w.id), kind = e.kind || 'lift';
+    const link = e.group && ((w.entries[ei + 1] && w.entries[ei + 1].group === e.group) || (w.entries[ei - 1] && w.entries[ei - 1].group === e.group));
+    html += `<div class="ex ${link ? 'linked' : ''}"><div class="row exh" data-act="excol" data-k="${esc(key)}"><span class="badge">${labels[ei]}</span><b class="sp">${esc(e.name)}</b>${e.target ? `<span class="mute">${esc(e.target)}</span>` : ''}
+      <button class="donepill ${all ? 'on' : ''}" data-act="exdone" data-id="${w.id}" data-e="${ei}">${all ? 'Done ✓' : done + '/' + tot}</button></div>`;
+    if (!collapsed) {
+      html += `${lt ? `<div class="mute">Last: ${esc(lt)}</div>` : ''}${e.tm ? `<div class="mute">Max ${tm ? fmtW(tm) : 'not set (More)'}</div>` : ''}${e.rest ? `<div class="mute">Rest: ${esc(e.rest)}</div>` : ''}${e.note ? `<div class="mute" style="font-style:italic">${esc(e.note)}</div>` : ''}`;
+      if (kind === 'lift' || kind === 'reps') html += `<div class="sethead"><span>Set</span><span>Reps</span><span>Lb</span><span></span></div>`;
+      html += e.sets.map((s, si) => {
+        const p = rx(s, e), n = s.warm ? 'W' : e.sets.slice(0, si + 1).filter(x => !x.warm).length;
+        const circ = `<button class="chk ${s.done ? 'done' : ''}" data-act="chk" data-id="${w.id}" data-e="${ei}" data-s="${si}">✓</button>`;
+        const dat = `data-wid="${w.id}" data-e="${ei}" data-s="${si}"`;
+        if (kind === 'check') return `<div class="set2"><span class="num">${n}</span><span class="lab sp">${esc(e.target || 'Set ' + n)}</span>${circ}</div>`;
+        if (kind === 'time') return `<div class="set2"><span class="num">${n}</span><input type="text" placeholder="time, e.g. 1:32.5" value="${esc(s.t)}" ${dat} data-f="t">${circ}</div>`;
+        return `<div class="set3"><span class="num">${n}</span>
+          <input type="number" inputmode="numeric" placeholder="${s.reps !== '' && s.reps != null ? s.reps + (s.plus ? '+' : '') : 'reps'}" value="${esc(s.r)}" ${dat} data-f="r">
+          <input type="number" inputmode="decimal" step="any" placeholder="${p != null ? fmtW(p) : 'wt'}" value="${esc(s.w)}" ${dat} data-f="w">${circ}</div>`;
+      }).join('');
+      html += `<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="sm" data-act="delset" data-id="${w.id}" data-e="${ei}">− set</button><button class="sm" data-act="addset" data-id="${w.id}" data-e="${ei}">+ set</button>${kind === 'lift' ? `<button class="sm" data-act="addwarm" data-id="${w.id}" data-e="${ei}">+ warm-up</button>` : ''}<button class="sm" data-act="subst" data-id="${w.id}" data-e="${ei}">Substitute</button></div>`;
+    }
+    html += '</div>';
+  });
+  return html;
+}
 function vWork(w) {
   const t = TYPES[w.type];
-  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">complete</span>' : ''}</div>`;
+  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
   if (w.done) return `<div class="card">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button></div>`;
   let body = '';
   if (w.type === 'lift') {
     if (w.desc) body += `<div class="mute">${esc(w.desc)}</div>`;
-    body += w.entries.map((e, ei) => {
-      const tm = e.tm && tmVal(e.tm), lt = lastTime(e.name, w.id);
-      return `<div style="margin-top:12px"><div class="row"><b>${esc(e.name)}</b><span class="sp"></span>${e.tm ? `<span class="pill">max ${tm ? fmtW(tm) : 'not set'}</span>` : ''}</div>
-        ${lt ? `<div class="mute">Last: ${esc(lt)}</div>` : ''}${e.note ? `<div class="mute" style="font-style:italic">${esc(e.note)}</div>` : ''}
-        ${e.sets.map((s, si) => { const p = rx(s, e); const lab = `${s.pct != null ? s.pct + '% ' : ''}${s.reps || ''}${s.plus ? '+' : ''}`;
-          return `<div class="set"><span class="lab">${si + 1}. ${esc(lab)}</span>
-            <input type="number" inputmode="decimal" step="any" placeholder="${p != null ? fmtW(p) : 'wt'}" value="${esc(s.w)}" data-wid="${w.id}" data-e="${ei}" data-s="${si}" data-f="w">
-            <input type="number" inputmode="numeric" placeholder="${s.reps ? s.reps + (s.plus ? '+' : '') : 'reps'}" value="${esc(s.r)}" data-wid="${w.id}" data-e="${ei}" data-s="${si}" data-f="r">
-            <button class="chk ${s.done ? 'done' : ''}" data-act="chk" data-id="${w.id}" data-e="${ei}" data-s="${si}">✓</button></div>`; }).join('')}
-        <button class="sm" style="margin-top:6px" data-act="addset" data-id="${w.id}" data-e="${ei}">+ set</button></div>`;
-    }).join('');
+    body += vEntries(w);
     body += `<div class="row" style="margin-top:12px"><input id="ae-${w.id}" placeholder="Add exercise (e.g. DB curls)"><button class="sm" data-act="addex" data-id="${w.id}">Add</button></div>`;
   } else if (w.type === 'swim') {
     const test = SWIM_TESTS.find(x => x.key === w.test);
     if (w.desc) body += `<div class="mute">Planned: ${esc(w.desc)}</div>`;
     if (test && test.kind === 'dist') body += actField(w, 'dist', 'Yards in 30:00', 'e.g. 1650', 'number');
+    else if (test && test.kind === 'desc') body += `<div class="mute">Start on 2:00 and drop the interval each round. Record the lowest interval you made, and how many 100s you swam.</div><div class="grid2">${actField(w, 'interval', 'Lowest interval made', '1:35')}${actField(w, 'count', 'Number of 100s', '10', 'number')}</div>`;
+    else if (test && test.kind === 'interval') body += `<div class="mute">Pick the send-off interval. If you hold it for every one of the ${test.reps} reps, drop it 5 seconds next time. Record the lowest interval you held for all ${test.reps}.</div>` + actField(w, 'interval', 'Lowest interval held (mm:ss)', '1:35');
     else if (test) body += `<label>${test.reps ? `${test.reps} times` : 'Every rep time'} (comma separated, mm:ss.t)</label><input type="text" data-wid="${w.id}" data-a="timesStr" value="${esc(w.act.timesStr || '')}" placeholder="1:32.5, 1:31.0, 1:30.2">`;
     else body += `<div class="grid3">${actField(w, 'dist', 'Distance', '3600', 'number')}<div><label>Unit</label><select data-wid="${w.id}" data-a="unit"><option value="yd" ${w.act.unit !== 'm' ? 'selected' : ''}>yards</option><option value="m" ${w.act.unit === 'm' ? 'selected' : ''}>meters</option></select></div>${actField(w, 'min', 'Minutes', '75', 'number')}</div>`;
   } else if (w.type === 'erg') {
@@ -496,6 +588,7 @@ function vWork(w) {
     if (w.desc) body += `<div class="mute">Planned: ${esc(w.desc)}</div>`;
     body += actField(w, 'min', 'Minutes', '20', 'number');
   }
+  if (w.type !== 'lift' && w.entries.length) body += `<h2 style="margin-top:14px">Checklist</h2>` + vEntries(w) + `<div class="row" style="margin-top:12px"><input id="ae-${w.id}" placeholder="Add exercise"><button class="sm" data-act="addex" data-id="${w.id}">Add</button></div>`;
   body += `<label>Notes</label><input type="text" data-wid="${w.id}" data-a="notes" value="${esc(w.act.notes || '')}" placeholder="optional">`;
   return `<div class="card">${head}${body}<button class="pri" style="width:100%;margin-top:12px" data-act="complete" data-id="${w.id}">Confirm complete</button></div>`;
 }
@@ -540,7 +633,9 @@ function vMore() {
   <div class="row" style="margin-top:10px"><input id="newtm" placeholder="Add a lift, e.g. Power Clean"><button data-act="tm-add">Add</button></div></div>
   <h2>Settings</h2>
   <div class="card"><div class="grid2"><div><label>Round weights to (lb)</label><input type="number" step="any" inputmode="decimal" data-set="round" value="${S.settings.round}"></div>
-  <div><label>Suggest max at % of est. 1RM</label><input type="number" step="any" inputmode="decimal" data-set="tmPct" value="${S.settings.tmPct}"></div></div></div>
+  <div><label>Suggest max at % of est. 1RM</label><input type="number" step="any" inputmode="decimal" data-set="tmPct" value="${S.settings.tmPct}"></div></div>
+  <div class="grid2"><div><label>Default rest, lifts (sec)</label><input type="number" step="any" inputmode="numeric" data-set="defaultRest" value="${S.settings.defaultRest ?? 90}"></div>
+  <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div></div>
   <h2>Load a plan</h2>
   <div class="card"><div class="mute">Paste plan JSON (workouts with a date, type and title; lifts take <code>entries</code> with a <code>scheme</code> like <code>"5x2@65%"</code>). Plans stay on this phone.</div>
     <textarea class="code" id="planjson" spellcheck="false" placeholder='{"workouts":[{"date":"2027-02-08","type":"swim","title":"Masters","desc":"Main set 5x400"}]}'></textarea>
@@ -564,19 +659,35 @@ function vMore() {
 
 /* ================= events ================= */
 document.addEventListener('click', async ev => {
+  unlockAudio();
   const tb = ev.target.closest('[data-tab]'); if (tb) { UI.tab = tb.dataset.tab; window.scrollTo(0, 0); return render(); }
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const d = b.dataset, a = d.act, W = id => S.workouts.find(w => w.id === id);
+  if (a === 'tm-open') { TM.open = true; return drawTimer(true); }
+  if (a === 'tm-close') { TM.open = false; return drawTimer(true); }
+  if (a === 'tm-preset') return timerStart(+d.s, 'Timer');
+  if (a === 'tm-custom') { const v = parseT($('#tmc').value); return v > 0 ? timerStart(v, 'Timer') : toast('Enter a time like 1:45'); }
+  if (a === 'tm-watch') return stopwatchStart();
+  if (a === 'tm-adj') { const dl = +d.d * 1000; if (TM.paused) TM.left = Math.max(1000, TM.left + dl); else TM.end += dl; return drawTimer(false); }
+  if (a === 'tm-pause') { if (TM.paused) { if (TM.mode === 'count') TM.end = Date.now() + TM.left; else TM.start = Date.now() - TM.left; TM.paused = false; wake(true); } else { TM.left = timerValue(); TM.paused = true; wake(false); } return drawTimer(true); }
+  if (a === 'tm-stop') return timerStop();
+  if (a === 'tm-again') return timerStart(TM.total, TM.label);
   if (a === 'sel') { if (ev.target.closest('input,button,select,textarea')) return; UI.sel = UI.sel === d.id ? null : d.id; return render(); }
   if (a === 'del') { if (confirm('Delete this workout?')) { S.workouts = S.workouts.filter(w => w.id !== d.id); UI.sel = null; save(); render(); } return; }
   if (a === 'totoday') { const w = W(d.id); w.date = todayStr(); save(); return render(); }
   if (a === 'reopen') { const w = W(d.id); if (w.date !== todayStr()) return toast('Only today\u2019s workouts can be reopened.'); w.done = false; save(); return render(); }
   if (a === 'chk') {
     const w = W(d.id), e = w.entries[+d.e], s = e.sets[+d.s]; s.done = !s.done;
-    if (s.done) { if (s.w === '' && rx(s, e) != null) s.w = rx(s, e); if (s.r === '' && s.reps) s.r = s.reps; }
+    if (s.done) { tickDefaults(s, e); if (!s.warm && S.settings.autoRest !== false) { const r = restFor(e, w, +d.e); if (r > 0) timerStart(r, 'Rest · ' + e.name); } }
     save(); return render();
   }
-  if (a === 'addset') { const w = W(d.id), e = w.entries[+d.e], l = e.sets[e.sets.length - 1] || { reps: '' }; e.sets.push({ reps: l.reps, plus: false, pct: l.pct ?? null, fixed: l.fixed ?? null, w: '', r: '', done: false }); save(); return render(); }
+  if (a === 'excol') { const was = UI.col[d.k]; const [wid, ei] = d.k.split(':'); const e = W(wid).entries[+ei]; const all = e.sets.length > 0 && e.sets.every(x => x.done); UI.col[d.k] = !(was ?? all); return render(); }
+  if (a === 'exdone') { const e = W(d.id).entries[+d.e]; const all = e.sets.length > 0 && e.sets.every(x => x.done); for (const s of e.sets) { if (all) s.done = false; else if (!s.done) { s.done = true; tickDefaults(s, e); } } if (!all) UI.col[d.id + ':' + d.e] = true; save(); return render(); }
+  if (a === 'delset') { const e = W(d.id).entries[+d.e]; if (e.sets.length > 1) { e.sets.pop(); save(); } return render(); }
+  if (a === 'addwarm') { const e = W(d.id).entries[+d.e]; e.sets.unshift({ reps: '', plus: false, pct: null, fixed: null, w: '', r: '', t: '', done: false, warm: true }); save(); return render(); }
+  if (a === 'subst') { const e = W(d.id).entries[+d.e]; const n = (prompt('Substitute ' + e.name + ' with:', e.name) || '').trim(); if (!n || n === e.name) return;
+    e.note = ((e.note ? e.note + ' ' : '') + `(Substituted for ${e.name})`).trim(); e.name = n; e.pr = prFromName(n); e.tm = null; e.sets.forEach(s => { s.pct = null; }); save(); return render(); }
+  if (a === 'addset') { const w = W(d.id), e = w.entries[+d.e], l = e.sets[e.sets.length - 1] || { reps: '' }; e.sets.push({ reps: l.reps, plus: false, pct: l.pct ?? null, fixed: l.fixed ?? null, w: '', r: '', t: '', done: false }); save(); return render(); }
   if (a === 'addex') { const w = W(d.id), n = $('#ae-' + d.id).value.trim(); if (!n) return; w.entries.push(blankEntry(n, prFromName(n))); save(); return render(); }
   if (a === 'complete') return completeWorkout(W(d.id));
   if (a === 'form-open') { UI.form = { ctx: d.ctx, type: 'swim', machine: 'row', test: '', title: '', desc: '' }; return render(); }
@@ -607,7 +718,8 @@ document.addEventListener('change', ev => {
   if (ds.wid && ds.a) { const w = S.workouts.find(x => x.id === ds.wid); if (ds.a === 'machine') w.machine = t.value; else w.act[ds.a] = t.value; save(); return; }
   if ('c2token' in ds) { c2Cfg().token = t.value.trim(); save(); return; }
   if (ds.tm) { setTM(ds.tm, t.value); return render(); }
-  if (ds.set) { S.settings[ds.set] = parseFloat(t.value) || 0; if (!(S.settings.round > 0)) S.settings.round = 5; save(); return; }
+  if (ds.setb) { S.settings[ds.setb] = t.value === '1'; save(); return; }
+  if (ds.set) { S.settings[ds.set] = parseFloat(t.value) || 0; if (!(S.settings.round > 0)) S.settings.round = 5; if (ds.set === 'defaultRest') S.settings.defaultRest = Math.max(0, parseFloat(t.value) || 0); save(); return; }
 });
 document.addEventListener('toggle', ev => { const d = ev.target; if (d.dataset && d.dataset.wk) UI.open[d.dataset.wk] = d.open; }, true);
 
@@ -631,7 +743,7 @@ function importPlan(text, replace) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(x.date || '')) throw new Error(`Workout ${i + 1}: date must look like 2027-01-06`);
     if (!TYPES[x.type]) throw new Error(`Workout ${i + 1}: type must be lift, swim, erg, core or other`);
     const w = newWorkout({ date: x.date, type: x.type, title: x.title || TYPES[x.type].label, desc: x.desc || '', machine: x.type === 'erg' ? (x.machine || 'row') : null, test: x.test || null });
-    if (x.type === 'lift') w.entries = (x.entries || []).map(entryFromSpec);
+    w.entries = (x.entries || []).map(entryFromSpec);
     out.push(w);
   });
   if (replace) { const min = out.map(w => w.date).sort()[0]; S.workouts = S.workouts.filter(w => w.done || w.addon || w.date < min); }
@@ -745,6 +857,65 @@ async function syncC2() {
   render();
 }
 
+/* ================= timer ================= */
+const TM = { mode: 'idle', end: 0, total: 0, label: '', paused: false, left: 0, start: 0, open: false, sig: '', wl: null, over: false };
+let audioCtx = null;
+function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { /* ignore */ } }
+function beep(n = 3) {
+  try { if (audioCtx) for (let i = 0; i < n; i++) { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); const t0 = audioCtx.currentTime + i * 0.35; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); } } catch (e) { /* ignore */ }
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) { /* ignore */ }
+}
+async function wake(on) {
+  try {
+    if (on && navigator.wakeLock && !TM.wl) { TM.wl = await navigator.wakeLock.request('screen'); TM.wl.addEventListener('release', () => { TM.wl = null; }); }
+    else if (!on && TM.wl) { const w = TM.wl; TM.wl = null; await w.release(); }
+  } catch (e) { /* ignore */ }
+}
+function parseRest(str) {
+  const m = String(str || '').toLowerCase().match(/(\d+(?::\d+)?)(?:\s*-\s*\d+(?::\d+)?)?\s*(seconds?|secs?|s\b|minutes?|mins?|m\b)?/);
+  if (!m) return 0;
+  if (m[1].includes(':')) return parseT(m[1]) || 0;
+  const n = +m[1], u = m[2] || '';
+  return /^s/.test(u) ? n : /^m/.test(u) ? n * 60 : (n > 10 ? n : n * 60);
+}
+function timerStart(sec, label) { unlockAudio(); TM.mode = 'count'; TM.total = sec; TM.end = Date.now() + sec * 1000; TM.label = label || 'Rest'; TM.paused = false; TM.over = false; TM.open = false; wake(true); drawTimer(true); }
+function stopwatchStart() { unlockAudio(); TM.mode = 'watch'; TM.start = Date.now(); TM.paused = false; TM.left = 0; TM.label = 'Stopwatch'; TM.over = false; TM.open = false; wake(true); drawTimer(true); }
+function timerStop() { TM.mode = 'idle'; TM.over = false; TM.paused = false; wake(false); drawTimer(true); }
+function timerValue() {
+  if (TM.mode === 'count') return TM.paused ? TM.left : Math.max(0, TM.end - Date.now());
+  if (TM.mode === 'watch') return TM.paused ? TM.left : Date.now() - TM.start;
+  return 0;
+}
+function fmtClock(ms) { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; }
+function drawTimer(force) {
+  const el = $('#timer'); if (!el) return;
+  const sig = [TM.mode, TM.paused, TM.open, TM.over].join();
+  if (force || sig !== TM.sig) {
+    TM.sig = sig;
+    if (TM.mode === 'idle') el.innerHTML = TM.open
+      ? `<div class="tmpanel"><div class="row"><b class="sp">Timer</b><button class="sm" data-act="tm-close">Close</button></div>
+         <div class="grid3">${[30, 60, 90, 120, 180, 300].map(x => `<button data-act="tm-preset" data-s="${x}">${fmtClock(x * 1000)}</button>`).join('')}</div>
+         <div class="row"><input id="tmc" placeholder="custom mm:ss, e.g. 1:45"><button class="pri" data-act="tm-custom">Start</button></div>
+         <button style="width:100%;margin-top:8px" data-act="tm-watch">Stopwatch</button></div>`
+      : `<button class="tmfab" data-act="tm-open" aria-label="Timer">⏱</button>`;
+    else el.innerHTML = `<div class="tmbar ${TM.over ? 'over' : ''}"><b class="tv" id="tmv"></b><span class="mute sp" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${TM.over ? esc(TM.label) + ' over. Go!' : esc(TM.label)}</span>
+      ${TM.mode === 'count' && !TM.over ? `<button class="sm" data-act="tm-adj" data-d="-15">−15</button><button class="sm" data-act="tm-adj" data-d="15">+15</button>` : ''}
+      ${TM.over ? `<button class="sm" data-act="tm-again">Again</button>` : `<button class="sm" data-act="tm-pause">${TM.paused ? 'Resume' : 'Pause'}</button>`}
+      <button class="sm" data-act="tm-stop">✕</button></div>`;
+  }
+  const v = $('#tmv'); if (v) v.textContent = TM.mode === 'watch' ? fmtClock(Math.floor(timerValue() / 1000) * 1000).replace(/^/, '') : (TM.over ? '0:00' : fmtClock(timerValue()));
+}
+setInterval(() => {
+  if (TM.mode === 'count' && !TM.paused && !TM.over && TM.end - Date.now() <= 0) { TM.over = true; beep(); wake(false); drawTimer(true); }
+  else drawTimer(false);
+}, 250);
+function restFor(e, w, ei) {
+  const next = w.entries[ei + 1];
+  if (e.group && next && next.group === e.group) return 0;
+  const r = parseRest(e.rest); if (r) return r;
+  return (e.kind || 'lift') === 'lift' ? (S.settings.defaultRest ?? 90) : 0;
+}
+
 /* ================= drag and drop (touch and mouse) ================= */
 let drag = null;
 document.addEventListener('pointerdown', ev => {
@@ -775,10 +946,10 @@ document.addEventListener('pointerup', ev => endDrag(ev, false));
 document.addEventListener('pointercancel', ev => endDrag(ev, true));
 
 /* ================= boot ================= */
-render();
+render(); drawTimer(true);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__t = { mapC2Results, getS: () => S, setS: v => { S = v; save(); render(); }, migrateV1, parseConcept2CSV, totalsOf, bestsFor, seasonOf, planWeekStart, parseScheme };
+window.__t = { TM, parseRest, mapC2Results, getS: () => S, setS: v => { S = v; save(); render(); }, migrateV1, parseConcept2CSV, totalsOf, bestsFor, seasonOf, planWeekStart, parseScheme };
 </script>
 </body>
 </html>
