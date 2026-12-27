@@ -111,8 +111,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.8';
 const RELEASES = [
+  { v: '2.8', date: '2026-12-26', notes: ['Descending 100s: enter the lowest interval and the app works out how many 100s you swam (starts 2:00, drops 5 s per round).', 'Swim tests now take total practice yards, so your weekly yardage is right and the test result is saved separately. Leave yards blank to count only the test set.'] },
+  { v: '2.7', date: '2026-12-26', notes: ['Fixed: choosing a file in Load a plan now fills the box (it was being cleared right after loading). Shows how many characters were read.'] },
   { v: '2.6', date: '2026-12-26', notes: ['You can now delete completed workouts (tap the workout, then Delete). Useful for clearing test entries. Deleting removes it from totals and season bests.'] },
   { v: '2.5', date: '2026-12-26', notes: ['Descending 100s free now records the lowest interval you made and how many 100s you swam.', 'January Revolutions card on Today (January only): one square per day, a day counts at 500 m on the row or ski (bike counts half). Add rows, skis and rides as workouts, or Sync from Concept2.'] },
   { v: '2.4', date: '2026-12-26', notes: ['Swim tests (5 x 100 free, 5 x 100 back, 10 x 50 kick free, 10 x 50 kick back) now record the lowest send-off interval you can hold for every rep, for example 1:35. Lower is better, and Maxes shows the best interval.'] },
@@ -163,6 +165,7 @@ const TYPES = {
   core: { label: 'Core', icon: '🧘' }, other: { label: 'Other', icon: '➕' }
 };
 const MACH = { row: 'Row', ski: 'SkiErg', bike: 'BikeErg' };
+const DESC_START = 120, DESC_STEP = 5; // descending 100s: start on 2:00, drop 5 s each round
 const SWIM_TESTS = [
   { key: 'swim30', name: '30-minute timed swim', kind: 'dist' },
   { key: 'swim5x100free', name: '5 x 100 free', kind: 'interval', reps: 5, each: 100 },
@@ -396,8 +399,8 @@ function computeActuals(w) {
   const a = w.act;
   if (w.type === 'swim') {
     const t = SWIM_TESTS.find(x => x.key === w.test);
-    if (t && t.kind === 'interval') { const iv = parseT(a.interval); if (!(iv >= 20)) return `Enter the lowest interval you held for all ${t.reps} reps, like 1:35.`; a.m = t.reps * t.each * YD; a.sec = iv * t.reps; }
-    else if (t && t.kind === 'desc') { const iv = parseT(a.interval), n = parseInt(a.count); if (!(iv >= 20)) return 'Enter the lowest interval you reached, like 1:35.'; if (!(n >= 2)) return 'Enter how many 100s you swam.'; a.m = n * 100 * YD; a.sec = n * iv; }
+    if (t && t.kind === 'interval') { const iv = parseT(a.interval); if (!(iv >= 20)) return `Enter the lowest interval you held for all ${t.reps} reps, like 1:35.`; const yd = parseFloat(a.dist); a.m = (yd > 0 ? yd : t.reps * t.each) * YD; a.sec = (parseFloat(a.min) || 0) * 60 || (yd > 0 ? 0 : iv * t.reps); }
+    else if (t && t.kind === 'desc') { const iv = parseT(a.interval); if (!(iv >= 20)) return 'Enter the lowest interval you reached, like 1:25.'; if (iv > DESC_START) return 'Descending 100s start on 2:00, so the lowest interval must be 2:00 or less.'; const n = Math.round((DESC_START - iv) / DESC_STEP) + 1; a.count = String(n); const yd = parseFloat(a.dist); a.m = (yd > 0 ? yd : n * 100) * YD; a.sec = (parseFloat(a.min) || 0) * 60 || (yd > 0 ? 0 : n * iv); }
     else if (t && t.kind === 'dist') { const yd = parseFloat(a.dist); if (!(yd > 0)) return 'Enter the yards you swam.'; a.m = yd * YD; a.sec = 1800; }
     else if (t) {
       const times = String(a.timesStr || '').split(/[,;\s]+/).filter(Boolean).map(parseT);
@@ -519,6 +522,7 @@ function vToday() {
   ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Add add-on to log a workout, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
+function descCount(w) { const iv = parseT(w.act.interval); return iv >= 20 && iv <= DESC_START ? Math.round((DESC_START - iv) / DESC_STEP) + 1 : 0; }
 function actField(w, key, label, ph, type = 'text', extra = '') {
   return `<div><label>${label}</label><input ${type === 'number' ? 'type="number" inputmode="decimal" step="any"' : 'type="text"'} data-wid="${w.id}" data-a="${key}" value="${esc(w.act[key] ?? '')}" placeholder="${esc(ph || '')}" ${extra}></div>`;
 }
@@ -576,8 +580,8 @@ function vWork(w) {
     const test = SWIM_TESTS.find(x => x.key === w.test);
     if (w.desc) body += `<div class="mute">Planned: ${esc(w.desc)}</div>`;
     if (test && test.kind === 'dist') body += actField(w, 'dist', 'Yards in 30:00', 'e.g. 1650', 'number');
-    else if (test && test.kind === 'desc') body += `<div class="mute">Start on 2:00 and drop the interval each round. Record the lowest interval you made, and how many 100s you swam.</div><div class="grid2">${actField(w, 'interval', 'Lowest interval made', '1:35')}${actField(w, 'count', 'Number of 100s', '10', 'number')}</div>`;
-    else if (test && test.kind === 'interval') body += `<div class="mute">Pick the send-off interval. If you hold it for every one of the ${test.reps} reps, drop it 5 seconds next time. Record the lowest interval you held for all ${test.reps}.</div>` + actField(w, 'interval', 'Lowest interval held (mm:ss)', '1:35');
+    else if (test && test.kind === 'desc') body += `<div class="mute">Starts on 2:00 and drops 5 seconds each round. Enter the lowest interval you made; the number of 100s is worked out for you when you tap Confirm complete.</div>${actField(w, 'interval', 'Lowest interval made (mm:ss)', '1:25')}<div class="grid2">${actField(w, 'dist', 'Total yards, whole practice', 'e.g. 3600', 'number')}${actField(w, 'min', 'Minutes (optional)', '60', 'number')}</div><div class="mute">Leave total yards blank to count only the test set.</div>`;
+    else if (test && test.kind === 'interval') body += `<div class="mute">Pick the send-off interval. If you hold it for every one of the ${test.reps} reps, drop it 5 seconds next time. Record the lowest interval you held for all ${test.reps}.</div>${actField(w, 'interval', 'Lowest interval held (mm:ss)', '1:35')}<div class="grid2">${actField(w, 'dist', 'Total yards, whole practice', 'e.g. 3600', 'number')}${actField(w, 'min', 'Minutes (optional)', '60', 'number')}</div><div class="mute">Leave total yards blank to count only the test set.</div>`;
     else if (test) body += `<label>${test.reps ? `${test.reps} times` : 'Every rep time'} (comma separated, mm:ss.t)</label><input type="text" data-wid="${w.id}" data-a="timesStr" value="${esc(w.act.timesStr || '')}" placeholder="1:32.5, 1:31.0, 1:30.2">`;
     else body += `<div class="grid3">${actField(w, 'dist', 'Distance', '3600', 'number')}<div><label>Unit</label><select data-wid="${w.id}" data-a="unit"><option value="yd" ${w.act.unit !== 'm' ? 'selected' : ''}>yards</option><option value="m" ${w.act.unit === 'm' ? 'selected' : ''}>meters</option></select></div>${actField(w, 'min', 'Minutes', '75', 'number')}</div>`;
   } else if (w.type === 'erg') {
@@ -639,7 +643,7 @@ function vMore() {
   <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div></div>
   <h2>Load a plan</h2>
   <div class="card"><div class="mute">Paste plan JSON (workouts with a date, type and title; lifts take <code>entries</code> with a <code>scheme</code> like <code>"5x2@65%"</code>). Plans stay on this phone.</div>
-    <textarea class="code" id="planjson" spellcheck="false" placeholder='{"workouts":[{"date":"2027-02-08","type":"swim","title":"Masters","desc":"Main set 5x400"}]}'></textarea>
+    <textarea class="code" id="planjson" spellcheck="false" placeholder='{"workouts":[{"date":"2027-02-08","type":"swim","title":"Masters","desc":"Main set 5x400"}]}'>${esc(UI.planText || '')}</textarea>
     <label class="row" style="margin-top:8px"><input type="checkbox" id="planreplace" style="width:auto;min-height:0"> Replace not-yet-done planned workouts from the earliest imported date</label>
     <div id="planerr" class="err">${esc(UI.msg)}</div>
     <div class="row" style="margin-top:8px"><button class="pri sp" data-act="plan-load">Load plan</button><button data-act="plan-file">From file</button></div></div>
@@ -703,7 +707,7 @@ document.addEventListener('click', async ev => {
   if (a === 'tm-use') { setTM(d.n, d.v); return render(); }
   if (a === 'tm-add') { const n = $('#newtm').value.trim(); if (n && !S.tms[n]) { S.tms[n] = { value: 0, history: [] }; save(); render(); } return; }
   if (a === 'plan-load') {
-    try { const n = importPlan($('#planjson').value, $('#planreplace').checked); UI.msg = ''; $('#planjson').value = ''; UI.tab = 'plan'; return toast(`Loaded ${n} workouts`); }
+    try { const n = importPlan($('#planjson').value, $('#planreplace').checked); UI.msg = ''; $('#planjson').value = ''; UI.planText = ''; UI.tab = 'plan'; return toast(`Loaded ${n} workouts`); }
     catch (e) { UI.msg = e.message; return render(); }
   }
   if (a === 'plan-file' || a === 'imp-c2' || a === 'import') return pickFile(a);
@@ -795,7 +799,7 @@ function pickFile(mode) {
           for (const c of r.list) if (!have.has(c.id)) { S.workouts.push(cardioToWorkout(c)); added++; }
           save(); UI.c2msg = `Added ${added}, already had ${r.list.length - added}, skipped ${r.skipped} (other machine types or empty).`;
         }
-      } else if (mode === 'plan-file') { $('#planjson').value = text; }
+      } else if (mode === 'plan-file') { UI.planText = text; UI.msg = `File read: ${text.length.toLocaleString()} characters. Tap Load plan.`; }
       else {
         const j = JSON.parse(text);
         if (!(j.v === 2 || j.program)) throw new Error('Not a Swim. Lift. Erg. backup');
