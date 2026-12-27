@@ -111,8 +111,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.16';
+const APP_VERSION = '2.18';
 const RELEASES = [
+  { v: '2.18', date: '2026-12-27', notes: ['More: Backup now sits above the release notes.'] },
+  { v: '2.17', date: '2026-12-27', notes: ['Fixed: exercise names no longer overlap their descriptions. The description now sits under the name.', 'Snack cards show the lightning bolt instead of a plus sign.'] },
   { v: '2.16', date: '2026-12-26', notes: ['Archives now start the week of Dec 21, 2026, so old Concept2 history no longer shows there. Nothing is deleted, and Maxes still counts this season\u2019s erg bests. Change the start date in More.'] },
   { v: '2.15', date: '2026-12-26', notes: ['The screen now stays on while the app is open and in front (needs iOS 18.4 or later). You can turn this off in More.', 'New Handstand snacks: foundation, pike strength and wall work.', 'Added Banded Pallof Press to Rotate and Carry, Good Mornings to Glute Wake-Up, and Plate Halos to Shoulder Care.', 'Today is now the first tab, with a new icon. Start a snack has a new icon, and “Add add-on” is now “Custom workout”.'] },
   { v: '2.14', date: '2026-12-26', notes: ['Snacks: tap \u201cStart a snack\u201d on Today to pick a 5 to 10 minute bundle (3 ab sets, glutes, back, shoulders, pull-up negatives and banded work, push-ups, morning and evening stretch packs), plus six HIIT workouts of 15 minutes or less and Simple and Sinister kettlebell sessions. Filter by type, tap a snack to preview it, then Add to today.', 'A snack or workout becomes a checklist on Today with the same tick circles and rest timer as your other workouts, and shows a snack tag in Plan and Archives.', 'Today shows how many core sessions you have done this week against your goal of 3. Ab snacks count.', 'No gym machines or cables: everything uses your home equipment.'] },
@@ -597,7 +599,7 @@ function wcard(w, opts = {}) {
   return `<div class="wc ${w.done ? 'done' : ''}" data-wid="${w.id}">
     ${w.done || opts.noDrag ? '<div class="handle" style="opacity:.25">✓</div>' : '<div class="handle" data-handle title="Drag to another day">⠿</div>'}
     <div class="body" data-act="sel" data-id="${w.id}">
-      <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
+      <div class="row"><span>${w.snack ? '⚡' : t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
       ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
       ${!w.done && !sel && w.date < todayStr() ? `<div class="row" style="margin-top:6px"><span class="pill" style="color:var(--warn)">not done</span><button class="sm" data-act="mv" data-to="tomorrow" data-id="${w.id}">Move to tomorrow</button></div>` : ''}
@@ -688,7 +690,7 @@ function vEntries(w) {
     const key = w.id + ':' + ei, collapsed = UI.col[key] ?? all;
     const tm = e.tm && tmVal(e.tm), lt = lastTime(e.name, w.id), kind = e.kind || 'lift';
     const link = e.group && ((w.entries[ei + 1] && w.entries[ei + 1].group === e.group) || (w.entries[ei - 1] && w.entries[ei - 1].group === e.group));
-    html += `<div class="ex ${link ? 'linked' : ''}"><div class="row exh" data-act="excol" data-k="${esc(key)}"><span class="badge">${labels[ei]}</span><b class="sp">${esc(e.name)}</b>${e.target ? `<span class="mute">${esc(e.target)}</span>` : ''}
+    html += `<div class="ex ${link ? 'linked' : ''}"><div class="row exh" data-act="excol" data-k="${esc(key)}"><span class="badge">${labels[ei]}</span><div class="sp"><b>${esc(e.name)}</b>${e.target && (collapsed || e.kind !== 'check') ? `<div class="mute">${esc(e.target)}</div>` : ''}</div>
       <button class="donepill ${all ? 'on' : ''}" data-act="exdone" data-id="${w.id}" data-e="${ei}">${all ? 'Done ✓' : done + '/' + tot}</button></div>`;
     if (!collapsed) {
       html += `${lt ? `<div class="mute">Last: ${esc(lt)}</div>` : ''}${e.tm ? `<div class="mute">Max ${tm ? fmtW(tm) : 'not set (More)'}</div>` : ''}${e.rest ? `<div class="mute">Rest: ${esc(e.rest)}</div>` : ''}${e.note ? `<div class="mute" style="font-style:italic">${esc(e.note)}</div>` : ''}`;
@@ -711,7 +713,7 @@ function vEntries(w) {
 }
 function vWork(w) {
   const t = TYPES[w.type];
-  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
+  const head = `<div class="row"><span style="font-size:22px">${w.snack ? '⚡' : t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
   if (w.done) return `<div class="card" data-card="${w.id}">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
   let body = '';
   if (w.type === 'lift') {
@@ -800,11 +802,11 @@ function vMore() {
   <h2>Concept2 CSV (fallback)</h2>
   <div class="card"><div class="mute">Export your logbook as CSV from the Concept2 site and import it. Rows and skis become completed erg workouts. Exact single-distance pieces (100, 500, 1000, 2000, 5000, 21097 m) also count toward Season bests.</div>
     <button style="width:100%;margin-top:8px" data-act="imp-c2">Import Concept2 CSV</button><div class="mute" style="margin-top:6px">${esc(UI.c2msg || '')}</div></div>
-  <h2>Release notes</h2>
-  <div class="card"><div class="mute">Swim. Lift. Erg. v${APP_VERSION}</div>${RELEASES.map((r, i) => `<details ${i === 0 ? 'open' : ''} style="margin-top:8px"><summary><b>v${r.v}</b> <span class="mute">${esc(r.date)}</span></summary><ul style="margin:6px 0 0 18px;padding:0">${r.notes.map(n => `<li class="mute" style="margin-bottom:3px">${esc(n)}</li>`).join('')}</ul></details>`).join('')}</div>
   <h2>Backup</h2>
   <div class="card"><div class="mute">Everything lives on this phone only. Export a backup now and then.</div>
-    <div class="grid2" style="margin-top:8px"><button data-act="export">Export backup</button><button data-act="import">Restore backup</button></div></div>`;
+    <div class="grid2" style="margin-top:8px"><button data-act="export">Export backup</button><button data-act="import">Restore backup</button></div></div>
+  <h2>Release notes</h2>
+  <div class="card"><div class="mute">Swim. Lift. Erg. v${APP_VERSION}</div>${RELEASES.map((r, i) => `<details ${i === 0 ? 'open' : ''} style="margin-top:8px"><summary><b>v${r.v}</b> <span class="mute">${esc(r.date)}</span></summary><ul style="margin:6px 0 0 18px;padding:0">${r.notes.map(n => `<li class="mute" style="margin-bottom:3px">${esc(n)}</li>`).join('')}</ul></details>`).join('')}</div>`;
 }
 
 /* ================= events ================= */
