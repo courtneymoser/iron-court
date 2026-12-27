@@ -111,8 +111,11 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.14';
 const RELEASES = [
+  { v: '2.14', date: '2026-12-26', notes: ['Snacks: tap \u201cStart a snack\u201d on Today to pick a 5 to 10 minute bundle (3 ab sets, glutes, back, shoulders, pull-up negatives and banded work, push-ups, morning and evening stretch packs), plus six HIIT workouts of 15 minutes or less and Simple and Sinister kettlebell sessions. Filter by type, tap a snack to preview it, then Add to today.', 'A snack or workout becomes a checklist on Today with the same tick circles and rest timer as your other workouts, and shows a snack tag in Plan and Archives.', 'Today shows how many core sessions you have done this week against your goal of 3. Ab snacks count.', 'No gym machines or cables: everything uses your home equipment.'] },
+  { v: '2.13', date: '2026-12-26', notes: ['Move to tomorrow: a button on today\u2019s planned workouts, and on any past workout you did not do (Plan). Tap a workout in Plan for Today and Tomorrow buttons too.'] },
+  { v: '2.12', date: '2026-12-26', notes: ['Plan: days earlier this week that are fully done fold into one line, so today is near the top. Past days with something not done stay open so you can move it.'] },
   { v: '2.11', date: '2026-12-26', notes: ['Concept2 now syncs by itself each time you open the app (at most every 3 minutes), if your token is set. Sync now still works.', 'Maxes: erg bests are display-only. Erg results come from your Concept2 Logbook.'] },
   { v: '2.10', date: '2026-12-26', notes: ['Maxes: erg bests now show the date you set them, like swim and lifts. Logging is a separate + Log button, so tapping a time no longer adds a workout.', 'Today: Delete button on every workout card, so you no longer have to go to Plan to remove one.'] },
   { v: '2.9', date: '2026-12-26', notes: ['New icon: SLE with swim waves underneath. After updating, delete the Home Screen icon and add it again to see it.'] },
@@ -211,6 +214,112 @@ function entryFromSpec(sp) {
     section: sp.section || '', group: sp.group || '', rest: sp.rest || '', kind: ['lift', 'reps', 'time', 'check'].includes(sp.kind) ? sp.kind : 'lift', target: sp.target || '',
     sets: parsed.map(p => ({ reps: p.reps, plus: p.plus, pct: p.pct, fixed: p.fixed, w: '', r: '', t: '', done: false })) };
 }
+
+/* ================= snacks ================= */
+const SNACK_CATS = ['Core', 'Glutes', 'Back', 'Shoulders', 'Pull-up', 'Push-up', 'Stretch', 'HIIT', 'Kettlebell'];
+const SNACKS = [
+  { id: 'core-basics', cat: 'Core', name: 'Core Basics', mins: 8, equip: 'Bodyweight', ex: [
+    { name: 'Dead Bug', kind: 'reps', scheme: '3x8', target: '3x8/side, low back stays flat', rest: '30 sec' },
+    { name: 'Front Plank', kind: 'time', count: 3, target: '30 sec hold, log the time', rest: '30 sec' },
+    { name: 'Bird Dog', kind: 'reps', scheme: '3x8', target: '3x8/side, pause 2 sec', rest: '30 sec' }] },
+  { id: 'core-carry', cat: 'Core', name: 'Rotate and Carry', mins: 8, equip: 'Med ball, KB or DB', ex: [
+    { name: 'Med Ball Rotational Slam', kind: 'reps', scheme: '3x8', target: '3x8/side', rest: '30 sec' },
+    { name: 'Suitcase Carry', kind: 'check', count: 2, target: '30 steps, one side each set, KB or DB up to 30 lb', rest: '30 sec' },
+    { name: 'Side Plank', kind: 'time', count: 3, target: '25 sec/side, log the time', rest: '30 sec' }] },
+  { id: 'core-hang', cat: 'Core', name: 'Hang and Hollow', mins: 8, equip: 'Pull-up rig', ex: [
+    { name: 'Hanging Knee Raise', kind: 'reps', scheme: '3x8', target: 'slow, no swing', rest: '45 sec' },
+    { name: 'Hollow Hold', kind: 'time', count: 3, target: '20 sec hold, log the time', rest: '30 sec' },
+    { name: 'Reverse Crunch', kind: 'reps', scheme: '3x12', rest: '30 sec' }] },
+  { id: 'glute-wake', cat: 'Glutes', name: 'Glute Wake-Up', mins: 8, equip: 'Mini band, bench', ex: [
+    { name: 'Banded Glute Bridge', kind: 'reps', scheme: '3x15', target: 'band above knees, squeeze 1 sec at top', rest: '30 sec' },
+    { name: 'Single-Leg Glute Bridge', kind: 'reps', scheme: '3x10', target: '3x10/side', rest: '30 sec' },
+    { name: 'Banded Lateral Walk', kind: 'check', count: 3, target: '10 steps each way', rest: '30 sec' }] },
+  { id: 'back-pull', cat: 'Back', name: 'Back Builder', mins: 9, equip: 'Straps or DB, band, bench', ex: [
+    { name: 'Single-Arm DB Row', kind: 'reps', scheme: '3x10', target: '3x10/side, hand on bench', rest: '45 sec' },
+    { name: 'Band Pull-Apart', kind: 'reps', scheme: '3x15', rest: '30 sec' },
+    { name: 'Superman Hold', kind: 'reps', scheme: '3x10', target: 'pause 2 sec at top, floor', rest: '30 sec' }] },
+  { id: 'shoulder-care', cat: 'Shoulders', name: 'Shoulder Care', mins: 8, equip: 'Light band', ex: [
+    { name: 'Band External Rotation', kind: 'reps', scheme: '2x15', target: '2x15/side, elbow at your ribs', rest: '30 sec' },
+    { name: 'Prone Y-T-W', kind: 'reps', scheme: '2x8', target: '8 of each letter, light or no weight', rest: '30 sec' },
+    { name: 'Scapular Push-Up', kind: 'reps', scheme: '2x10', target: 'arms stay straight, move the shoulder blades', rest: '30 sec' }] },
+  { id: 'pu-neg', cat: 'Pull-up', name: 'Pull-Up Negatives', mins: 7, equip: 'Pull-up rig, box', ex: [
+    { name: 'Scap Pull (dead hang)', kind: 'reps', scheme: '2x8', target: 'shoulders down, arms straight', rest: '45 sec' },
+    { name: 'Pull-Up Negative', kind: 'reps', scheme: '4x3', target: 'step up with the box, lower for 4 to 5 sec', rest: '60-90 sec' }] },
+  { id: 'pu-band', cat: 'Pull-up', name: 'Banded Pull-Ups', mins: 8, equip: 'Pull-up rig, bands, box', ex: [
+    { name: 'Dead Hang', kind: 'time', count: 2, target: 'log the time; stop before grip fails', rest: '45 sec' },
+    { name: 'Banded Pull-Up', kind: 'reps', scheme: '4x3-5', target: 'lighter band once you reach 5 on every set', rest: '60-90 sec' }] },
+  { id: 'push-up', cat: 'Push-up', name: 'Push-Up Snack', mins: 7, equip: 'Bodyweight, box', ex: [
+    { name: 'Push-Up', kind: 'reps', scheme: '3x8-12', target: 'hands on a box if form breaks', rest: '45 sec' },
+    { name: 'Box Pike Push-Up', kind: 'reps', scheme: '3x6-10', target: 'feet on the floor, hands on the box', rest: '45 sec' },
+    { name: 'Slow Push-Up', kind: 'reps', scheme: '2x5', target: '3 sec down, 1 sec up', rest: '45 sec' }] },
+  { id: 'stretch-am', cat: 'Stretch', name: 'Morning Stretch Pack', mins: 6, equip: 'Bodyweight', ex: [
+    { name: 'Cat-Cow', kind: 'check', count: 1, target: '10 slow breaths' },
+    { name: 'Open Book Rotation', kind: 'check', count: 1, target: '8 each side' },
+    { name: 'World\u2019s Greatest Stretch', kind: 'check', count: 1, target: '5 each side' },
+    { name: 'Hip Flexor Lunge Stretch', kind: 'check', count: 1, target: '30 sec each side' },
+    { name: 'Standing Hamstring Reach', kind: 'check', count: 1, target: '30 sec each side' }] },
+  { id: 'stretch-pm', cat: 'Stretch', name: 'Evening Stretch Pack', mins: 8, equip: 'Bodyweight, strap or band', ex: [
+    { name: 'Child\u2019s Pose with Side Reach', kind: 'check', count: 1, target: '45 sec each side' },
+    { name: 'Figure-4 Glute Stretch', kind: 'check', count: 1, target: '45 sec each side, on your back' },
+    { name: 'Strap Hamstring Stretch', kind: 'check', count: 1, target: '45 sec each side' },
+    { name: 'Doorway Pec Stretch', kind: 'check', count: 1, target: '30 sec each side' },
+    { name: 'Legs Up the Wall', kind: 'check', count: 1, target: '2 min, slow breathing, longer exhale' }] }
+  ,{ id: 'hiit-tabata', cat: 'HIIT', name: 'Tabata Trio', mins: 14, equip: 'Bodyweight', warm: true, ex: [
+    { name: 'Tabata: Air Squats', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off', rest: 'then 1 min off' },
+    { name: 'Tabata: Push-Ups', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off', rest: 'then 1 min off' },
+    { name: 'Tabata: Burpees', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off' }] },
+  { id: 'hiit-burpee', cat: 'HIIT', name: 'Death by Burpees', mins: 14, equip: 'Bodyweight', warm: true, ex: [
+    { name: 'Burpee ladder', kind: 'reps', scheme: '1x1', target: 'Minute 1 = 1 burpee, minute 2 = 2, and so on. Stop at the first minute you cannot finish, or at 14. Log the last full minute in Reps.' }] },
+  { id: 'hiit-emom', cat: 'HIIT', name: 'KB EMOM Gasser', mins: 12, equip: 'Kettlebell', warm: true, ex: [
+    { name: 'Odd minutes: swings and squats', kind: 'check', count: 6, target: '15 KB swings + 10 goblet squats, rest what is left of the minute' },
+    { name: 'Even minutes: burpees and push-ups', kind: 'check', count: 6, target: '10 burpees + 10 push-ups, rest what is left of the minute' }] },
+  { id: 'hiit-rft', cat: 'HIIT', name: 'Run and Swing, 4 Rounds', mins: 15, equip: 'Kettlebell, run route', warm: true, ex: [
+    { name: 'Round for time', kind: 'time', count: 4, target: '400 m run, 15 KB swings, 15 push-ups, 15 air squats. Log each round. Stop at 15 min.' }] },
+  { id: 'hiit-sprint', cat: 'HIIT', name: 'Sprint and Burpee', mins: 14, equip: 'Run route', warm: true, ex: [
+    { name: '200 m sprint + 10 burpees', kind: 'time', count: 5, target: 'hard sprint, then burpees, then 60 sec off. Log the sprint-plus-burpee time.' }] },
+  { id: 'hiit-rope-box', cat: 'HIIT', name: 'Rope, Box and Climber Tabata', mins: 14, equip: 'Battle ropes, box', warm: true, ex: [
+    { name: 'Tabata: Battle Rope Waves', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off', rest: 'then 1 min off' },
+    { name: 'Tabata: Box Jumps', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off (step down)', rest: 'then 1 min off' },
+    { name: 'Tabata: Mountain Climbers', kind: 'check', count: 8, target: '20 sec all-out, 10 sec off' }] },
+  { id: 'kb-simple', cat: 'Kettlebell', name: 'Simple (Simple & Sinister)', mins: 15, equip: 'Kettlebell', ex: [
+    { name: 'One-Arm Swing', kind: 'reps', scheme: '10x10', target: '10 sets of 10, switch hands each set. Standard: all 100 in 5 min. Log the bell in Lb.', rest: 'about 30 sec' },
+    { name: 'Turkish Get-Up', kind: 'check', count: 10, target: 'one rep, alternate sides (5 each side). Standard: all 10 in 10 min.' }] },
+  { id: 'kb-sinister', cat: 'Kettlebell', name: 'Sinister (Simple & Sinister)', mins: 15, equip: 'Heavier kettlebell', ex: [
+    { name: 'One-Arm Swing (heavy bell)', kind: 'reps', scheme: '10x10', target: '10 sets of 10, switch hands each set. Same 5 min standard, heavier bell. Log the bell in Lb.', rest: 'about 30 sec' },
+    { name: 'Turkish Get-Up (heavy bell)', kind: 'check', count: 10, target: 'one rep, alternate sides (5 each side). Same 10 min standard, heavier bell.' }] }
+];
+function snackSummary(sn) { return sn.ex.map(e => e.name).join(' \u00b7 '); }
+function snackWorkout(sn) {
+  const w = newWorkout({ date: todayStr(), type: sn.cat === 'Core' ? 'core' : 'other', title: sn.name, desc: '', addon: true, snack: sn.id, snackLabel: sn.cat === 'HIIT' ? 'HIIT' : sn.cat === 'Kettlebell' ? 'kettlebell' : 'snack' });
+  w.entries = sn.ex.map(x => entryFromSpec(Object.assign({ section: sn.cat }, x)));
+  w.act = { min: String(sn.mins) };
+  return w;
+}
+function hiitAgo() {
+  const last = S.workouts.filter(w => w.done && w.snackLabel === 'HIIT').map(w => w.date).sort().pop();
+  if (!last) return 'No HIIT logged yet. Aim for one every 7 to 10 days.';
+  const n = Math.round((pd(todayStr()) - pd(last)) / 864e5);
+  return `Last HIIT: ${n === 0 ? 'today' : n + ' day' + (n === 1 ? '' : 's') + ' ago'}. Aim for one every 7 to 10 days.${n < 7 ? ' Your legs probably want a few more days.' : ' You are due.'}`;
+}
+function coreWeek() {
+  const ws = planWeekStart(), we = addDays(ws, 7);
+  return S.workouts.filter(w => w.done && w.type === 'core' && w.date >= ws && w.date < we).length;
+}
+function vSnacks() {
+  const u = UI.snack; if (!u) return '';
+  const list = SNACKS.filter(x => u.cat === 'All' || x.cat === u.cat);
+  const chips = ['All'].concat(SNACK_CATS).map(c => `<button class="sm ${u.cat === c ? 'on' : ''}" data-act="snack-cat" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  const cards = list.map(sn => {
+    const open = u.sel === sn.id;
+    return `<div class="card" style="margin:8px 0;padding:10px 12px;${open ? 'border-color:var(--acc)' : ''}"><div class="row" data-act="snack-sel" data-id="${sn.id}"><b class="sp">${esc(sn.name)}</b><span class="pill">${sn.mins} min</span></div>
+      <div class="mute" style="margin-top:3px">${open ? '' : esc(snackSummary(sn)) + ' \u00b7 '}${esc(sn.equip)}</div>
+      ${open && sn.warm ? '<div class="mute" style="margin-top:4px">Warm up 2 minutes first (jump rope, easy jog, air squats). These are max effort, and the warm-up gets blood to the muscles you are about to hammer.</div>' : ''}
+      ${open ? sn.ex.map(e => `<div style="margin-top:6px"><b>${esc(e.name)}</b> <span class="mute">${esc(e.target || (e.scheme ? e.scheme.replace(/^(\d+)x/, '$1 \u00d7 ') : ''))}${e.target && e.scheme && e.scheme !== '1x1' ? ' \u00b7 ' + esc(e.scheme) : ''}</span></div>`).join('') + `<button class="pri" style="width:100%;margin-top:10px" data-act="snack-add" data-id="${sn.id}">Add to today</button>` : ''}</div>`;
+  }).join('');
+  return `<div class="card" style="border-color:var(--acc);margin-bottom:12px"><div class="row"><b class="sp">Choose a snack</b><button class="sm" data-act="snack-close">Close</button></div>
+    <div class="mute" style="margin:4px 0 8px">Snacks are 5 to 10 minutes. HIIT and Kettlebell are short full workouts, 15 minutes at most. Everything uses home equipment.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${u.cat === 'HIIT' ? `<div class="mute" style="margin-top:8px">${hiitAgo()}</div>` : ''}${cards || '<div class="mute" style="margin-top:8px">Nothing here yet.</div>'}</div>`;
+}
 function newWorkout(o) {
   return Object.assign({ id: uid(), date: todayStr(), type: 'other', title: '', desc: '', addon: false, done: false, doneAt: null, entries: [], machine: null, test: null, act: {} }, o);
 }
@@ -285,7 +394,7 @@ function load() {
   return freshState();
 }
 let S = load();
-let UI = { col: {}, tab: 'today', toast: '', sel: null, form: null, open: {}, arch: 'weeks', archOpen: {}, msg: '' };
+let UI = { col: {}, tab: 'today', toast: '', sel: null, form: null, snack: null, open: {}, arch: 'weeks', archOpen: {}, msg: '' };
 function save() { try { localStorage.setItem(KEY2, JSON.stringify(S)); } catch (e) { toast('Could not save: storage full or blocked'); } }
 function toast(msg) { UI.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { UI.toast = ''; render(); }, 3500); }
 
@@ -466,10 +575,11 @@ function wcard(w, opts = {}) {
   return `<div class="wc ${w.done ? 'done' : ''}" data-wid="${w.id}">
     ${w.done || opts.noDrag ? '<div class="handle" style="opacity:.25">✓</div>' : '<div class="handle" data-handle title="Drag to another day">⠿</div>'}
     <div class="body" data-act="sel" data-id="${w.id}">
-      <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
+      <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : 'add-on'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
       ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
-      ${sel ? `<div class="row" style="margin-top:8px">${w.done ? '' : `<input type="date" data-move="${w.id}" value="${w.date}">`}<button class="sm warn" data-act="del" data-id="${w.id}">Delete${w.done ? ' (completed)' : ''}</button></div>` : ''}
+      ${!w.done && !sel && w.date < todayStr() ? `<div class="row" style="margin-top:6px"><span class="pill" style="color:var(--warn)">not done</span><button class="sm" data-act="mv" data-to="tomorrow" data-id="${w.id}">Move to tomorrow</button></div>` : ''}
+      ${sel ? `<div class="row" style="margin-top:8px;flex-wrap:wrap">${w.done ? '' : `<input type="date" data-move="${w.id}" value="${w.date}"><button class="sm" data-act="mv" data-to="today" data-id="${w.id}">Today</button><button class="sm" data-act="mv" data-to="tomorrow" data-id="${w.id}">Tomorrow</button>`}<button class="sm warn" data-act="del" data-id="${w.id}">Delete${w.done ? ' (completed)' : ''}</button></div>` : ''}
     </div></div>`;
 }
 function stripTags(h) { return h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -481,12 +591,19 @@ function vPlan() {
     const inWeek = S.workouts.filter(w => w.date >= ws && w.date <= we);
     const open = UI.open[ws] ?? (i === 0);
     html += `<details class="wk" data-wk="${ws}" ${open ? 'open' : ''}><summary>Week ending ${fmtLong(we)}${i === 0 ? ' <span class="pill">this week</span>' : ''} <span class="mute">${inWeek.filter(w => w.done).length}/${inWeek.length} done</span></summary>`;
+    const dayHtml = (d, items) => `<div class="day" data-day="${d}"><div class="dh ${d === td ? 'today' : ''}"><b>${fmtShort(d)}</b>${d === td ? '<span class="pill">today</span>' : ''}<span class="sp"></span><button class="sm" data-act="form-open" data-ctx="${d}">+ Add</button></div>
+        ${UI.form && UI.form.ctx === d ? vForm() : ''}${items.map(w => wcard(w)).join('')}</div>`;
+    const folded = [], rest = []; let foldedDone = 0;
     for (let k = 0; k < 7; k++) {
       const d = addDays(ws, k), items = sorted(inWeek.filter(w => w.date === d));
-      html += `<div class="day" data-day="${d}"><div class="dh ${d === td ? 'today' : ''}"><b>${fmtShort(d)}</b>${d === td ? '<span class="pill">today</span>' : ''}<span class="sp"></span><button class="sm" data-act="form-open" data-ctx="${d}">+ Add</button></div>
-        ${UI.form && UI.form.ctx === d ? vForm() : ''}${items.map(w => wcard(w)).join('')}</div>`;
+      const closed = d < td && !(UI.form && UI.form.ctx === d) && items.every(w => w.done);
+      if (closed) { folded.push(dayHtml(d, items)); foldedDone += items.length; } else rest.push(dayHtml(d, items));
     }
-    html += '</details>';
+    if (folded.length && foldedDone) {
+      const fk = 'fold' + ws;
+      html += `<details class="fold" data-wk="${fk}" ${UI.open[fk] ? 'open' : ''}><summary class="mute">Earlier this week: ${foldedDone} done · tap to show</summary>${folded.join('')}</details>`;
+    } else html += folded.join('');
+    html += rest.join('') + '</details>';
   }
   return html;
 }
@@ -521,7 +638,7 @@ function vToday() {
   const todays = sorted(S.workouts.filter(w => w.date === td));
   const missed = S.workouts.filter(w => !w.done && !w.addon && w.date >= ws && w.date < td);
   return `<div class="brand">Swim. Lift. Erg.</div><h1>Today</h1><div class="mute" style="margin-bottom:10px">${fmtShort(td)}</div>
-  ${janCard()}${UI.form && UI.form.ctx === 'today' ? vForm() : '<button class="sm" data-act="form-open" data-ctx="today" style="width:100%;margin-bottom:12px">+ Add add-on</button>'}
+  ${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">🍎 Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Add add-on</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
   ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Add add-on to log a workout, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
@@ -572,8 +689,8 @@ function vEntries(w) {
 }
 function vWork(w) {
   const t = TYPES[w.type];
-  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
-  if (w.done) return `<div class="card">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
+  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : 'add-on'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
+  if (w.done) return `<div class="card" data-card="${w.id}">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
   let body = '';
   if (w.type === 'lift') {
     if (w.desc) body += `<div class="mute">${esc(w.desc)}</div>`;
@@ -598,7 +715,7 @@ function vWork(w) {
   }
   if (w.type !== 'lift' && w.entries.length) body += `<h2 style="margin-top:14px">Checklist</h2>` + vEntries(w) + `<div class="row" style="margin-top:12px"><input id="ae-${w.id}" placeholder="Add exercise"><button class="sm" data-act="addex" data-id="${w.id}">Add</button></div>`;
   body += `<label>Notes</label><input type="text" data-wid="${w.id}" data-a="notes" value="${esc(w.act.notes || '')}" placeholder="optional">`;
-  return `<div class="card">${head}${body}<button class="pri" style="width:100%;margin-top:12px" data-act="complete" data-id="${w.id}">Confirm complete</button><button class="warn" style="width:100%;margin-top:8px" data-act="del" data-id="${w.id}">Delete this workout</button></div>`;
+  return `<div class="card" data-card="${w.id}">${head}${body}<button class="pri" style="width:100%;margin-top:12px" data-act="complete" data-id="${w.id}">Confirm complete</button><div class="row" style="margin-top:8px">${w.addon ? '' : `<button class="sp" data-act="mv" data-to="tomorrow" data-id="${w.id}">Move to tomorrow</button>`}<button class="warn ${w.addon ? 'sp' : ''}" data-act="del" data-id="${w.id}">Delete</button></div></div>`;
 }
 function season() { return seasonOf(todayStr()); }
 function vMaxes() {
@@ -681,6 +798,7 @@ document.addEventListener('click', async ev => {
   if (a === 'tm-stop') return timerStop();
   if (a === 'tm-again') return timerStart(TM.total, TM.label);
   if (a === 'sel') { if (ev.target.closest('input,button,select,textarea')) return; UI.sel = UI.sel === d.id ? null : d.id; return render(); }
+  if (a === 'mv') { const mw = W(d.id); if (!mw || mw.done) return; const nd = d.to === 'today' ? todayStr() : addDays(todayStr(), 1); mw.date = nd; UI.sel = null; UI.open[mondayOf(nd)] = true; save(); toast(d.to === 'today' ? 'Moved to today' : 'Moved to tomorrow'); return; }
   if (a === 'del') { const dw = W(d.id); if (confirm(dw && dw.done ? 'This workout is completed. Delete it and its logged results? This also removes it from your totals and season bests.' : 'Delete this workout?')) { S.workouts = S.workouts.filter(w => w.id !== d.id); UI.sel = null; save(); render(); } return; }
   if (a === 'totoday') { const w = W(d.id); w.date = todayStr(); save(); return render(); }
   if (a === 'reopen') { const w = W(d.id); if (w.date !== todayStr()) return toast('Only today\u2019s workouts can be reopened.'); w.done = false; save(); return render(); }
@@ -698,6 +816,15 @@ document.addEventListener('click', async ev => {
   if (a === 'addset') { const w = W(d.id), e = w.entries[+d.e], l = e.sets[e.sets.length - 1] || { reps: '' }; e.sets.push({ reps: l.reps, plus: false, pct: l.pct ?? null, fixed: l.fixed ?? null, w: '', r: '', t: '', done: false }); save(); return render(); }
   if (a === 'addex') { const w = W(d.id), n = $('#ae-' + d.id).value.trim(); if (!n) return; w.entries.push(blankEntry(n, prFromName(n))); save(); return render(); }
   if (a === 'complete') return completeWorkout(W(d.id));
+  if (a === 'snack-open') { UI.form = null; UI.snack = { cat: 'All', sel: null }; return render(); }
+  if (a === 'snack-close') { UI.snack = null; return render(); }
+  if (a === 'snack-cat') { UI.snack.cat = d.c; UI.snack.sel = null; return render(); }
+  if (a === 'snack-sel') { UI.snack.sel = UI.snack.sel === d.id ? null : d.id; return render(); }
+  if (a === 'snack-add') {
+    const sn = SNACKS.find(x => x.id === d.id); if (!sn) return;
+    const nw = snackWorkout(sn); S.workouts.push(nw); UI.snack = null; save(); toast(sn.name + ' added to today');
+    setTimeout(() => { const el = document.querySelector('[data-card="' + nw.id + '"]'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); return;
+  }
   if (a === 'form-open') { UI.form = { ctx: d.ctx, type: 'swim', machine: 'row', test: '', title: '', desc: '' }; return render(); }
   if (a === 'form-cancel') { UI.form = null; return render(); }
   if (a === 'form-save') return saveForm();
