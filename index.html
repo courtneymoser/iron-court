@@ -111,8 +111,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.14';
+const APP_VERSION = '2.15';
 const RELEASES = [
+  { v: '2.15', date: '2026-12-26', notes: ['The screen now stays on while the app is open and in front (needs iOS 18.4 or later). You can turn this off in More.', 'New Handstand snacks: foundation, pike strength and wall work.', 'Added Banded Pallof Press to Rotate and Carry, Good Mornings to Glute Wake-Up, and Plate Halos to Shoulder Care.', 'Today is now the first tab, with a new icon. Start a snack has a new icon, and “Add add-on” is now “Custom workout”.'] },
   { v: '2.14', date: '2026-12-26', notes: ['Snacks: tap \u201cStart a snack\u201d on Today to pick a 5 to 10 minute bundle (3 ab sets, glutes, back, shoulders, pull-up negatives and banded work, push-ups, morning and evening stretch packs), plus six HIIT workouts of 15 minutes or less and Simple and Sinister kettlebell sessions. Filter by type, tap a snack to preview it, then Add to today.', 'A snack or workout becomes a checklist on Today with the same tick circles and rest timer as your other workouts, and shows a snack tag in Plan and Archives.', 'Today shows how many core sessions you have done this week against your goal of 3. Ab snacks count.', 'No gym machines or cables: everything uses your home equipment.'] },
   { v: '2.13', date: '2026-12-26', notes: ['Move to tomorrow: a button on today\u2019s planned workouts, and on any past workout you did not do (Plan). Tap a workout in Plan for Today and Tomorrow buttons too.'] },
   { v: '2.12', date: '2026-12-26', notes: ['Plan: days earlier this week that are fully done fold into one line, so today is near the top. Past days with something not done stay open so you can move it.'] },
@@ -216,32 +217,35 @@ function entryFromSpec(sp) {
 }
 
 /* ================= snacks ================= */
-const SNACK_CATS = ['Core', 'Glutes', 'Back', 'Shoulders', 'Pull-up', 'Push-up', 'Stretch', 'HIIT', 'Kettlebell'];
+const SNACK_CATS = ['Core', 'Glutes', 'Back', 'Shoulders', 'Pull-up', 'Push-up', 'Handstand', 'Stretch', 'HIIT', 'Kettlebell'];
 const SNACKS = [
   { id: 'core-basics', cat: 'Core', name: 'Core Basics', mins: 8, equip: 'Bodyweight', ex: [
     { name: 'Dead Bug', kind: 'reps', scheme: '3x8', target: '3x8/side, low back stays flat', rest: '30 sec' },
     { name: 'Front Plank', kind: 'time', count: 3, target: '30 sec hold, log the time', rest: '30 sec' },
     { name: 'Bird Dog', kind: 'reps', scheme: '3x8', target: '3x8/side, pause 2 sec', rest: '30 sec' }] },
-  { id: 'core-carry', cat: 'Core', name: 'Rotate and Carry', mins: 8, equip: 'Med ball, KB or DB', ex: [
+  { id: 'core-carry', cat: 'Core', name: 'Rotate and Carry', mins: 10, equip: 'Med ball, KB or DB, band', ex: [
     { name: 'Med Ball Rotational Slam', kind: 'reps', scheme: '3x8', target: '3x8/side', rest: '30 sec' },
     { name: 'Suitcase Carry', kind: 'check', count: 2, target: '30 steps, one side each set, KB or DB up to 30 lb', rest: '30 sec' },
-    { name: 'Side Plank', kind: 'time', count: 3, target: '25 sec/side, log the time', rest: '30 sec' }] },
+    { name: 'Side Plank', kind: 'time', count: 3, target: '25 sec/side, log the time', rest: '30 sec' },
+    { name: 'Banded Pallof Press', kind: 'reps', scheme: '3x10', target: '3x10/side, band anchored at chest height, do not let it turn you', rest: '30 sec' }] },
   { id: 'core-hang', cat: 'Core', name: 'Hang and Hollow', mins: 8, equip: 'Pull-up rig', ex: [
     { name: 'Hanging Knee Raise', kind: 'reps', scheme: '3x8', target: 'slow, no swing', rest: '45 sec' },
     { name: 'Hollow Hold', kind: 'time', count: 3, target: '20 sec hold, log the time', rest: '30 sec' },
     { name: 'Reverse Crunch', kind: 'reps', scheme: '3x12', rest: '30 sec' }] },
-  { id: 'glute-wake', cat: 'Glutes', name: 'Glute Wake-Up', mins: 8, equip: 'Mini band, bench', ex: [
+  { id: 'glute-wake', cat: 'Glutes', name: 'Glute Wake-Up', mins: 10, equip: 'Mini band, bench, PVC or training bar', ex: [
     { name: 'Banded Glute Bridge', kind: 'reps', scheme: '3x15', target: 'band above knees, squeeze 1 sec at top', rest: '30 sec' },
     { name: 'Single-Leg Glute Bridge', kind: 'reps', scheme: '3x10', target: '3x10/side', rest: '30 sec' },
-    { name: 'Banded Lateral Walk', kind: 'check', count: 3, target: '10 steps each way', rest: '30 sec' }] },
+    { name: 'Banded Lateral Walk', kind: 'check', count: 3, target: '10 steps each way', rest: '30 sec' },
+    { name: 'Good Morning', kind: 'reps', scheme: '3x10', target: 'PVC or training bar, soft knees, hips back, flat back', rest: '30 sec' }] },
   { id: 'back-pull', cat: 'Back', name: 'Back Builder', mins: 9, equip: 'Straps or DB, band, bench', ex: [
     { name: 'Single-Arm DB Row', kind: 'reps', scheme: '3x10', target: '3x10/side, hand on bench', rest: '45 sec' },
     { name: 'Band Pull-Apart', kind: 'reps', scheme: '3x15', rest: '30 sec' },
     { name: 'Superman Hold', kind: 'reps', scheme: '3x10', target: 'pause 2 sec at top, floor', rest: '30 sec' }] },
-  { id: 'shoulder-care', cat: 'Shoulders', name: 'Shoulder Care', mins: 8, equip: 'Light band', ex: [
+  { id: 'shoulder-care', cat: 'Shoulders', name: 'Shoulder Care', mins: 10, equip: 'Light band, small plate', ex: [
     { name: 'Band External Rotation', kind: 'reps', scheme: '2x15', target: '2x15/side, elbow at your ribs', rest: '30 sec' },
     { name: 'Prone Y-T-W', kind: 'reps', scheme: '2x8', target: '8 of each letter, light or no weight', rest: '30 sec' },
-    { name: 'Scapular Push-Up', kind: 'reps', scheme: '2x10', target: 'arms stay straight, move the shoulder blades', rest: '30 sec' }] },
+    { name: 'Scapular Push-Up', kind: 'reps', scheme: '2x10', target: 'arms stay straight, move the shoulder blades', rest: '30 sec' },
+    { name: 'Plate Halo', kind: 'reps', scheme: '2x8', target: '8 circles each direction, light plate, ribs down', rest: '30 sec' }] },
   { id: 'pu-neg', cat: 'Pull-up', name: 'Pull-Up Negatives', mins: 7, equip: 'Pull-up rig, box', ex: [
     { name: 'Scap Pull (dead hang)', kind: 'reps', scheme: '2x8', target: 'shoulders down, arms straight', rest: '45 sec' },
     { name: 'Pull-Up Negative', kind: 'reps', scheme: '4x3', target: 'step up with the box, lower for 4 to 5 sec', rest: '60-90 sec' }] },
@@ -252,6 +256,23 @@ const SNACKS = [
     { name: 'Push-Up', kind: 'reps', scheme: '3x8-12', target: 'hands on a box if form breaks', rest: '45 sec' },
     { name: 'Box Pike Push-Up', kind: 'reps', scheme: '3x6-10', target: 'feet on the floor, hands on the box', rest: '45 sec' },
     { name: 'Slow Push-Up', kind: 'reps', scheme: '2x5', target: '3 sec down, 1 sec up', rest: '45 sec' }] },
+  { id: 'hs-base', cat: 'Handstand', name: 'Handstand 1: Foundation', mins: 8, equip: 'Box, yoga blocks', ex: [
+    { name: 'Wrist Prep', kind: 'check', count: 1, target: 'circles and gentle rocks on hands and knees, 1 min' },
+    { name: 'Raised Pike Hold', kind: 'time', count: 2, target: '10 sec, up on your toes with feet on blocks, push the floor away', rest: '45 sec' },
+    { name: 'Plank to Pike Walk', kind: 'reps', scheme: '2x8', target: 'walk feet in until hips are high, then back out', rest: '45 sec' },
+    { name: 'Feet-Up Scap Push-Up', kind: 'reps', scheme: '2x8', target: 'feet on a box, arms stay straight', rest: '45 sec' }] },
+  { id: 'hs-pike', cat: 'Handstand', name: 'Handstand 2: Box Pike', mins: 12, equip: 'Box', ex: [
+    { name: 'Wrist Prep', kind: 'check', count: 1, target: 'circles and gentle rocks on hands and knees, 1 min' },
+    { name: 'Tuck to Pike on Box', kind: 'reps', scheme: '2x8', target: 'finish with your torso vertical', rest: '60 sec' },
+    { name: 'Box Pike Scap Push-Up', kind: 'reps', scheme: '2x8', target: 'torso vertical, arms straight', rest: '60 sec' },
+    { name: 'Box Pike Shoulder Tap', kind: 'reps', scheme: '2x10', target: 'shift your weight before lifting a hand', rest: '60 sec' },
+    { name: 'Box Pike Leg Lift', kind: 'reps', scheme: '2x6', target: '2x6/side, one foot leaves the box', rest: '60 sec' }] },
+  { id: 'hs-wall', cat: 'Handstand', name: 'Handstand 3: Wall', mins: 12, equip: 'Clear wall', ex: [
+    { name: 'Wrist Prep', kind: 'check', count: 1, target: 'circles and gentle rocks on hands and knees, 1 min' },
+    { name: 'Wall Walk', kind: 'reps', scheme: '2x6', target: 'chest to wall; come down while you still have control', rest: '90 sec' },
+    { name: 'Chest-to-Wall Hold', kind: 'time', count: 3, target: '15 sec, squeeze glutes, ribs in', rest: '60 sec' },
+    { name: 'Single Heel Pull', kind: 'reps', scheme: '2x5', target: 'back to wall, alternate heels off; know how to cartwheel out first', rest: '60 sec' },
+    { name: 'Double Heel Pull', kind: 'reps', scheme: '2x3', target: 'back to wall, float both heels off for a beat', rest: '60 sec' }] },
   { id: 'stretch-am', cat: 'Stretch', name: 'Morning Stretch Pack', mins: 6, equip: 'Bodyweight', ex: [
     { name: 'Cat-Cow', kind: 'check', count: 1, target: '10 slow breaths' },
     { name: 'Open Book Rotation', kind: 'check', count: 1, target: '8 each side' },
@@ -317,7 +338,7 @@ function vSnacks() {
       ${open ? sn.ex.map(e => `<div style="margin-top:6px"><b>${esc(e.name)}</b> <span class="mute">${esc(e.target || (e.scheme ? e.scheme.replace(/^(\d+)x/, '$1 \u00d7 ') : ''))}${e.target && e.scheme && e.scheme !== '1x1' ? ' \u00b7 ' + esc(e.scheme) : ''}</span></div>`).join('') + `<button class="pri" style="width:100%;margin-top:10px" data-act="snack-add" data-id="${sn.id}">Add to today</button>` : ''}</div>`;
   }).join('');
   return `<div class="card" style="border-color:var(--acc);margin-bottom:12px"><div class="row"><b class="sp">Choose a snack</b><button class="sm" data-act="snack-close">Close</button></div>
-    <div class="mute" style="margin:4px 0 8px">Snacks are 5 to 10 minutes. HIIT and Kettlebell are short full workouts, 15 minutes at most. Everything uses home equipment.</div>
+    <div class="mute" style="margin:4px 0 8px">Snacks are 5 to 10 minutes (the harder handstand ones run about 12). HIIT and Kettlebell are short full workouts, 15 minutes at most. Everything uses home equipment.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${u.cat === 'HIIT' ? `<div class="mute" style="margin-top:8px">${hiitAgo()}</div>` : ''}${cards || '<div class="mute" style="margin-top:8px">Nothing here yet.</div>'}</div>`;
 }
 function newWorkout(o) {
@@ -543,7 +564,7 @@ function completeWorkout(w) {
 }
 
 /* ================= views ================= */
-const TABS = [['plan', '📋', 'Plan'], ['today', '🏠', 'Today'], ['maxes', '🏆', 'Maxes'], ['archives', '🗂️', 'Archives'], ['more', '⚙️', 'More']];
+const TABS = [['today', '☀️', 'Today'], ['plan', '📋', 'Plan'], ['maxes', '🏆', 'Maxes'], ['archives', '🗂️', 'Archives'], ['more', '⚙️', 'More']];
 function render() {
   $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-tab="${k}"><span class="i">${i}</span>${l}</button>`).join('');
   const keep = window.scrollY;
@@ -575,7 +596,7 @@ function wcard(w, opts = {}) {
   return `<div class="wc ${w.done ? 'done' : ''}" data-wid="${w.id}">
     ${w.done || opts.noDrag ? '<div class="handle" style="opacity:.25">✓</div>' : '<div class="handle" data-handle title="Drag to another day">⠿</div>'}
     <div class="body" data-act="sel" data-id="${w.id}">
-      <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : 'add-on'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
+      <div class="row"><span>${t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
       ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
       ${!w.done && !sel && w.date < todayStr() ? `<div class="row" style="margin-top:6px"><span class="pill" style="color:var(--warn)">not done</span><button class="sm" data-act="mv" data-to="tomorrow" data-id="${w.id}">Move to tomorrow</button></div>` : ''}
@@ -610,7 +631,7 @@ function vPlan() {
 function vForm() {
   const f = UI.form, planned = f.ctx !== 'today';
   const tests = f.type === 'swim' ? SWIM_TESTS.map(t => [t.key, t.name]) : f.type === 'erg' && f.machine !== 'bike' ? ERG_DISTS.map(d => [`erg:${f.machine}:${d}`, ergLabel(d)]) : [];
-  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : 'Add an add-on for today'}</b>
+  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : 'Custom workout for today'}</b>
     <div class="grid2"><div><label>Type</label><select data-form="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
     ${f.type === 'erg' ? `<div><label>Machine</label><select data-form="machine">${Object.entries(MACH).map(([k, v]) => `<option value="${k}" ${f.machine === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : '<div></div>'}</div>
     ${tests.length ? `<label>Test (optional)</label><select data-form="test"><option value="">None</option>${tests.map(([k, n]) => `<option value="${esc(k)}" ${f.test === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
@@ -638,8 +659,8 @@ function vToday() {
   const todays = sorted(S.workouts.filter(w => w.date === td));
   const missed = S.workouts.filter(w => !w.done && !w.addon && w.date >= ws && w.date < td);
   return `<div class="brand">Swim. Lift. Erg.</div><h1>Today</h1><div class="mute" style="margin-bottom:10px">${fmtShort(td)}</div>
-  ${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">🍎 Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Add add-on</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
-  ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Add add-on to log a workout, or open Plan to schedule one.</div></div>'}
+  ${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">⚡ Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Custom workout</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
+  ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Custom workout to log one, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
 function descCount(w) { const iv = parseT(w.act.interval); return iv >= 20 && iv <= DESC_START ? Math.round((DESC_START - iv) / DESC_STEP) + 1 : 0; }
@@ -689,7 +710,7 @@ function vEntries(w) {
 }
 function vWork(w) {
   const t = TYPES[w.type];
-  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : 'add-on'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
+  const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
   if (w.done) return `<div class="card" data-card="${w.id}">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
   let body = '';
   if (w.type === 'lift') {
@@ -760,7 +781,8 @@ function vMore() {
   <div class="card"><div class="grid2"><div><label>Round weights to (lb)</label><input type="number" step="any" inputmode="decimal" data-set="round" value="${S.settings.round}"></div>
   <div><label>Suggest max at % of est. 1RM</label><input type="number" step="any" inputmode="decimal" data-set="tmPct" value="${S.settings.tmPct}"></div></div>
   <div class="grid2"><div><label>Default rest, lifts (sec)</label><input type="number" step="any" inputmode="numeric" data-set="defaultRest" value="${S.settings.defaultRest ?? 90}"></div>
-  <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div></div>
+  <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div>
+  <label>Keep screen on while app is open</label><select data-setb="keepAwake"><option value="1" ${S.settings.keepAwake !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.keepAwake === false ? 'selected' : ''}>Off</option></select></div>
   <h2>Load a plan</h2>
   <div class="card"><div class="mute">Paste plan JSON (workouts with a date, type and title; lifts take <code>entries</code> with a <code>scheme</code> like <code>"5x2@65%"</code>). Plans stay on this phone.</div>
     <textarea class="code" id="planjson" spellcheck="false" placeholder='{"workouts":[{"date":"2027-02-08","type":"swim","title":"Masters","desc":"Main set 5x400"}]}'>${esc(UI.planText || '')}</textarea>
@@ -784,7 +806,7 @@ function vMore() {
 
 /* ================= events ================= */
 document.addEventListener('click', async ev => {
-  unlockAudio();
+  unlockAudio(); syncWake();
   const tb = ev.target.closest('[data-tab]'); if (tb) { UI.tab = tb.dataset.tab; window.scrollTo(0, 0); return render(); }
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const d = b.dataset, a = d.act, W = id => S.workouts.find(w => w.id === id);
@@ -794,7 +816,7 @@ document.addEventListener('click', async ev => {
   if (a === 'tm-custom') { const v = parseT($('#tmc').value); return v > 0 ? timerStart(v, 'Timer') : toast('Enter a time like 1:45'); }
   if (a === 'tm-watch') return stopwatchStart();
   if (a === 'tm-adj') { const dl = +d.d * 1000; if (TM.paused) TM.left = Math.max(1000, TM.left + dl); else TM.end += dl; return drawTimer(false); }
-  if (a === 'tm-pause') { if (TM.paused) { if (TM.mode === 'count') TM.end = Date.now() + TM.left; else TM.start = Date.now() - TM.left; TM.paused = false; wake(true); } else { TM.left = timerValue(); TM.paused = true; wake(false); } return drawTimer(true); }
+  if (a === 'tm-pause') { if (TM.paused) { if (TM.mode === 'count') TM.end = Date.now() + TM.left; else TM.start = Date.now() - TM.left; TM.paused = false; syncWake(); } else { TM.left = timerValue(); TM.paused = true; syncWake(); } return drawTimer(true); }
   if (a === 'tm-stop') return timerStop();
   if (a === 'tm-again') return timerStart(TM.total, TM.label);
   if (a === 'sel') { if (ev.target.closest('input,button,select,textarea')) return; UI.sel = UI.sel === d.id ? null : d.id; return render(); }
@@ -853,7 +875,7 @@ document.addEventListener('change', ev => {
   if (ds.wid && ds.a) { const w = S.workouts.find(x => x.id === ds.wid); if (ds.a === 'machine') w.machine = t.value; else w.act[ds.a] = t.value; save(); return; }
   if ('c2token' in ds) { c2Cfg().token = t.value.trim(); save(); return; }
   if (ds.tm) { setTM(ds.tm, t.value); return render(); }
-  if (ds.setb) { S.settings[ds.setb] = t.value === '1'; save(); return; }
+  if (ds.setb) { S.settings[ds.setb] = t.value === '1'; save(); syncWake(); return; }
   if (ds.set) { S.settings[ds.set] = parseFloat(t.value) || 0; if (!(S.settings.round > 0)) S.settings.round = 5; if (ds.set === 'defaultRest') S.settings.defaultRest = Math.max(0, parseFloat(t.value) || 0); save(); return; }
 });
 document.addEventListener('toggle', ev => { const d = ev.target; if (d.dataset && d.dataset.wk) UI.open[d.dataset.wk] = d.open; }, true);
@@ -1014,11 +1036,18 @@ function beep(n = 3) {
   try { if (audioCtx) for (let i = 0; i < n; i++) { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); const t0 = audioCtx.currentTime + i * 0.35; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); } } catch (e) { /* ignore */ }
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) { /* ignore */ }
 }
-async function wake(on) {
+let wakePending = false;
+async function syncWake() {
+  const timing = TM.mode !== 'idle' && !TM.paused && !TM.over;
+  const want = document.visibilityState === 'visible' && (S.settings.keepAwake !== false || timing);
   try {
-    if (on && navigator.wakeLock && !TM.wl) { TM.wl = await navigator.wakeLock.request('screen'); TM.wl.addEventListener('release', () => { TM.wl = null; }); }
-    else if (!on && TM.wl) { const w = TM.wl; TM.wl = null; await w.release(); }
-  } catch (e) { /* ignore */ }
+    if (want && navigator.wakeLock && !TM.wl && !wakePending) {
+      wakePending = true;
+      const lock = await navigator.wakeLock.request('screen');
+      TM.wl = lock; lock.addEventListener('release', () => { if (TM.wl === lock) TM.wl = null; });
+      wakePending = false; syncWake();
+    } else if (!want && TM.wl) { const w = TM.wl; TM.wl = null; await w.release(); }
+  } catch (e) { wakePending = false; /* refused; the next tap tries again */ }
 }
 function parseRest(str) {
   const m = String(str || '').toLowerCase().match(/(\d+(?::\d+)?)(?:\s*-\s*\d+(?::\d+)?)?\s*(seconds?|secs?|s\b|minutes?|mins?|m\b)?/);
@@ -1027,9 +1056,9 @@ function parseRest(str) {
   const n = +m[1], u = m[2] || '';
   return /^s/.test(u) ? n : /^m/.test(u) ? n * 60 : (n > 10 ? n : n * 60);
 }
-function timerStart(sec, label) { unlockAudio(); TM.mode = 'count'; TM.total = sec; TM.end = Date.now() + sec * 1000; TM.label = label || 'Rest'; TM.paused = false; TM.over = false; TM.open = false; wake(true); drawTimer(true); }
-function stopwatchStart() { unlockAudio(); TM.mode = 'watch'; TM.start = Date.now(); TM.paused = false; TM.left = 0; TM.label = 'Stopwatch'; TM.over = false; TM.open = false; wake(true); drawTimer(true); }
-function timerStop() { TM.mode = 'idle'; TM.over = false; TM.paused = false; wake(false); drawTimer(true); }
+function timerStart(sec, label) { unlockAudio(); TM.mode = 'count'; TM.total = sec; TM.end = Date.now() + sec * 1000; TM.label = label || 'Rest'; TM.paused = false; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
+function stopwatchStart() { unlockAudio(); TM.mode = 'watch'; TM.start = Date.now(); TM.paused = false; TM.left = 0; TM.label = 'Stopwatch'; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
+function timerStop() { TM.mode = 'idle'; TM.over = false; TM.paused = false; syncWake(); drawTimer(true); }
 function timerValue() {
   if (TM.mode === 'count') return TM.paused ? TM.left : Math.max(0, TM.end - Date.now());
   if (TM.mode === 'watch') return TM.paused ? TM.left : Date.now() - TM.start;
@@ -1055,7 +1084,7 @@ function drawTimer(force) {
   const v = $('#tmv'); if (v) v.textContent = TM.mode === 'watch' ? fmtClock(Math.floor(timerValue() / 1000) * 1000).replace(/^/, '') : (TM.over ? '0:00' : fmtClock(timerValue()));
 }
 setInterval(() => {
-  if (TM.mode === 'count' && !TM.paused && !TM.over && TM.end - Date.now() <= 0) { TM.over = true; beep(); wake(false); drawTimer(true); }
+  if (TM.mode === 'count' && !TM.paused && !TM.over && TM.end - Date.now() <= 0) { TM.over = true; beep(); syncWake(); drawTimer(true); }
   else drawTimer(false);
 }, 250);
 function restFor(e, w, ei) {
@@ -1095,7 +1124,7 @@ document.addEventListener('pointerup', ev => endDrag(ev, false));
 document.addEventListener('pointercancel', ev => endDrag(ev, true));
 
 /* ================= boot ================= */
-render(); drawTimer(true);
+render(); drawTimer(true); syncWake(); document.addEventListener('visibilitychange', syncWake);
 autoSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSync(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
