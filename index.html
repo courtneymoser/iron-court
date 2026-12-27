@@ -111,8 +111,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.11';
 const RELEASES = [
+  { v: '2.11', date: '2026-12-26', notes: ['Concept2 now syncs by itself each time you open the app (at most every 3 minutes), if your token is set. Sync now still works.', 'Maxes: erg bests are display-only. Erg results come from your Concept2 Logbook.'] },
+  { v: '2.10', date: '2026-12-26', notes: ['Maxes: erg bests now show the date you set them, like swim and lifts. Logging is a separate + Log button, so tapping a time no longer adds a workout.', 'Today: Delete button on every workout card, so you no longer have to go to Plan to remove one.'] },
   { v: '2.9', date: '2026-12-26', notes: ['New icon: SLE with swim waves underneath. After updating, delete the Home Screen icon and add it again to see it.'] },
   { v: '2.8', date: '2026-12-26', notes: ['Descending 100s: enter the lowest interval and the app works out how many 100s you swam (starts 2:00, drops 5 s per round).', 'Swim tests now take total practice yards, so your weekly yardage is right and the test result is saved separately. Leave yards blank to count only the test set.'] },
   { v: '2.7', date: '2026-12-26', notes: ['Fixed: choosing a file in Load a plan now fills the box (it was being cleared right after loading). Shows how many characters were read.'] },
@@ -392,7 +394,7 @@ function renderBests(b, logBtn) {
   const lb = (test, type, machine, name) => logBtn ? `<button class="sm" data-act="log" data-type="${type}" data-test="${esc(test || '')}" data-machine="${machine || ''}" data-name="${esc(name || '')}">+ Log</button>` : '';
   return `<h2>Swim</h2><div class="card"><table>${SWIM_TESTS.map(t => { const r = b.swim[t.key]; return `<tr><td>${esc(t.name)}</td><td class="r"><b>${r ? esc(r.disp) : '–'}</b><div class="mute">${r ? fmtShort(r.date) : ''}</div></td>${logBtn ? `<td class="r">${lb(t.key, 'swim')}</td>` : ''}</tr>`; }).join('')}</table></div>
   <h2>Lift</h2><div class="card"><table>${LIFTS.map(([k, n]) => { const r = b.lifts[k]; return `<tr><td>${n}</td><td class="r"><b>${r ? `${fmtW(r.w)} × ${r.r}` : '–'}</b><div class="mute">${r ? fmtShort(r.date) + ' · e1RM ' + fmtW(e1rm(r.w, r.r)) : ''}</div></td>${logBtn ? `<td class="r">${lb('', 'lift', '', n)}</td>` : ''}</tr>`; }).join('')}</table></div>
-  <h2>Erg</h2><div class="card"><table><tr><th></th><th class="r">Row</th><th class="r">Ski</th></tr>${ERG_DISTS.map(d => `<tr><td>${ergLabel(d)}</td>${['row', 'ski'].map(m => { const r = b.erg[`erg:${m}:${d}`]; return `<td class="r">${logBtn ? `<button class="sm" data-act="log" data-type="erg" data-test="erg:${m}:${d}" data-machine="${m}">${r ? fmtT(r.sec) : '+ Log'}</button>` : `<b>${r ? fmtT(r.sec) : '–'}</b>`}${r && !logBtn ? `<div class="mute">${fmtShort(r.date)}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
+  <h2>Erg</h2><div class="card"><table><tr><th></th><th class="r">Row</th><th class="r">Ski</th></tr>${ERG_DISTS.map(d => `<tr><td>${ergLabel(d)}</td>${['row', 'ski'].map(m => { const r = b.erg[`erg:${m}:${d}`]; return `<td class="r"><b>${r ? fmtT(r.sec) : '–'}</b>${r ? `<div class="mute">${fmtShort(r.date)}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
 }
 
 /* ================= completion ================= */
@@ -571,7 +573,7 @@ function vEntries(w) {
 function vWork(w) {
   const t = TYPES[w.type];
   const head = `<div class="row"><span style="font-size:22px">${t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? '<span class="pill">add-on</span>' : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
-  if (w.done) return `<div class="card">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button></div>`;
+  if (w.done) return `<div class="card">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
   let body = '';
   if (w.type === 'lift') {
     if (w.desc) body += `<div class="mute">${esc(w.desc)}</div>`;
@@ -596,12 +598,12 @@ function vWork(w) {
   }
   if (w.type !== 'lift' && w.entries.length) body += `<h2 style="margin-top:14px">Checklist</h2>` + vEntries(w) + `<div class="row" style="margin-top:12px"><input id="ae-${w.id}" placeholder="Add exercise"><button class="sm" data-act="addex" data-id="${w.id}">Add</button></div>`;
   body += `<label>Notes</label><input type="text" data-wid="${w.id}" data-a="notes" value="${esc(w.act.notes || '')}" placeholder="optional">`;
-  return `<div class="card">${head}${body}<button class="pri" style="width:100%;margin-top:12px" data-act="complete" data-id="${w.id}">Confirm complete</button></div>`;
+  return `<div class="card">${head}${body}<button class="pri" style="width:100%;margin-top:12px" data-act="complete" data-id="${w.id}">Confirm complete</button><button class="warn" style="width:100%;margin-top:8px" data-act="del" data-id="${w.id}">Delete this workout</button></div>`;
 }
 function season() { return seasonOf(todayStr()); }
 function vMaxes() {
   const s = season();
-  return `<div class="brand">Swim. Lift. Erg.</div><h1>Season bests</h1><div class="mute">Season ${s} (May 1 to Apr 30). Bests come from completed workouts. Tap + Log to add a test or lift as an add-on.</div>${renderBests(bestsFor(s), true)}`;
+  return `<div class="brand">Swim. Lift. Erg.</div><h1>Season bests</h1><div class="mute">Season ${s} (May 1 to Apr 30). Bests come from completed workouts. Swim tests and lifts have a + Log button. Erg bests come from your Concept2 Logbook through Sync.</div>${renderBests(bestsFor(s), true)}`;
 }
 function periodKey(w, mode) { return mode === 'weeks' ? mondayOf(w.date) : mode === 'months' ? w.date.slice(0, 7) : seasonOf(w.date); }
 function totalsRow(t) {
@@ -649,7 +651,7 @@ function vMore() {
     <div id="planerr" class="err">${esc(UI.msg)}</div>
     <div class="row" style="margin-top:8px"><button class="pri sp" data-act="plan-load">Load plan</button><button data-act="plan-file">From file</button></div></div>
   <h2>Concept2 sync</h2>
-  <div class="card"><div class="mute">In your Concept2 Logbook go to Edit Profile, then Applications, then Concept2 Logbook API integration, and generate a personal token. Paste it here once. It stays on this phone and is left out of backups.</div>
+  <div class="card"><div class="mute">In your Concept2 Logbook go to Edit Profile, then Applications, then Concept2 Logbook API integration, and generate a personal token. Paste it here once. It stays on this phone and is left out of backups. Once it is set, the app syncs by itself each time you open it.</div>
     <label>Personal token</label><input type="password" autocomplete="off" autocapitalize="off" data-c2token value="${esc(c2Cfg().token)}" placeholder="paste token">
     <div class="row" style="margin-top:8px"><button class="pri sp" data-act="c2-sync">Sync now</button><button data-act="c2-clear">Forget token</button></div>
     <div class="mute" style="margin-top:6px">${c2Cfg().lastSync ? 'Last sync: ' + esc(c2Cfg().lastSync) + ' UTC (re-checks the last day each time)' : 'Not synced yet.'}</div><div class="mute" style="margin-top:6px">${esc(UI.syncmsg || '')}</div></div>
@@ -832,9 +834,18 @@ function mapC2Results(data) {
   }
   return list;
 }
-async function syncC2() {
-  const c = c2Cfg(); if (!c.token) { UI.syncmsg = 'Paste your token first.'; return render(); }
-  UI.syncmsg = 'Syncing...'; render();
+let syncing = false, lastAuto = 0;
+async function syncC2(silent = false) {
+  const c = c2Cfg(); if (!c.token) { if (silent) return; UI.syncmsg = 'Paste your token first.'; return render(); }
+  if (syncing) return; syncing = true;
+  try { await syncC2run(c, silent); } finally { syncing = false; }
+}
+function autoSync() {
+  const c = c2Cfg(); if (!c.token || Date.now() - lastAuto < 180000) return;
+  lastAuto = Date.now(); syncC2(true);
+}
+async function syncC2run(c, silent) {
+  if (!silent) { UI.syncmsg = 'Syncing...'; render(); }
   let page = 1, pages = 1, got = [];
   try {
     while (page <= pages && page <= 40) {
@@ -848,6 +859,7 @@ async function syncC2() {
     }
   } catch (e) {
     UI.syncmsg = e instanceof TypeError ? 'Could not reach Concept2. Either you are offline or the browser blocked the request (CORS). Use CSV import instead.' : e.message;
+    if (silent) { if (!(e instanceof TypeError)) toast('Concept2 sync failed: ' + e.message); return; }
     return render();
   }
   const have = new Set(S.workouts.map(w => w.cid).filter(Boolean)); let added = 0;
@@ -860,6 +872,10 @@ async function syncC2() {
   }
   c.lastSync = new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' ');
   save(); UI.syncmsg = `Synced. ${got.length} results checked, ${added} new, ${mapped.length - added} already here, ${got.length - mapped.length} skipped (other machine types).`;
+  if (silent) {
+    if (added) { toast(`Concept2: ${added} new workout${added > 1 ? 's' : ''} synced`); const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render(); }
+    return;
+  }
   render();
 }
 
@@ -953,6 +969,7 @@ document.addEventListener('pointercancel', ev => endDrag(ev, true));
 
 /* ================= boot ================= */
 render(); drawTimer(true);
+autoSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSync(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__t = { TM, parseRest, mapC2Results, getS: () => S, setS: v => { S = v; save(); render(); }, migrateV1, parseConcept2CSV, totalsOf, bestsFor, seasonOf, planWeekStart, parseScheme };
