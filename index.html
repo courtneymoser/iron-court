@@ -111,8 +111,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 const RELEASES = [
+  { v: '2.16', date: '2026-12-26', notes: ['Archives now start the week of Dec 21, 2026, so old Concept2 history no longer shows there. Nothing is deleted, and Maxes still counts this season\u2019s erg bests. Change the start date in More.'] },
   { v: '2.15', date: '2026-12-26', notes: ['The screen now stays on while the app is open and in front (needs iOS 18.4 or later). You can turn this off in More.', 'New Handstand snacks: foundation, pike strength and wall work.', 'Added Banded Pallof Press to Rotate and Carry, Good Mornings to Glute Wake-Up, and Plate Halos to Shoulder Care.', 'Today is now the first tab, with a new icon. Start a snack has a new icon, and “Add add-on” is now “Custom workout”.'] },
   { v: '2.14', date: '2026-12-26', notes: ['Snacks: tap \u201cStart a snack\u201d on Today to pick a 5 to 10 minute bundle (3 ab sets, glutes, back, shoulders, pull-up negatives and banded work, push-ups, morning and evening stretch packs), plus six HIIT workouts of 15 minutes or less and Simple and Sinister kettlebell sessions. Filter by type, tap a snack to preview it, then Add to today.', 'A snack or workout becomes a checklist on Today with the same tick circles and rest timer as your other workouts, and shows a snack tag in Plan and Archives.', 'Today shows how many core sessions you have done this week against your goal of 3. Ab snacks count.', 'No gym machines or cables: everything uses your home equipment.'] },
   { v: '2.13', date: '2026-12-26', notes: ['Move to tomorrow: a button on today\u2019s planned workouts, and on any past workout you did not do (Plan). Tap a workout in Plan for Today and Tomorrow buttons too.'] },
@@ -749,14 +750,15 @@ function totalsRow(t) {
 }
 function vArchives() {
   const mode = UI.arch, ws0 = planWeekStart();
+  const from = S.settings.histStart ?? '2026-12-21', hist = S.workouts.filter(w => !from || w.date >= from);
   const seg = `<div class="seg">${[['weeks', 'Weeks'], ['months', 'Months'], ['seasons', 'Seasons'], ['bests', 'Bests']].map(([k, n]) => `<button class="${mode === k ? 'on' : ''}" data-act="arch" data-m="${k}">${n}</button>`).join('')}</div>`;
   let body = '';
   if (mode === 'bests') {
-    const seasons = [...new Set(S.workouts.filter(w => w.done).map(w => seasonOf(w.date)).concat(season()))].sort().reverse();
+    const seasons = [...new Set(hist.filter(w => w.done).map(w => seasonOf(w.date)).concat(season()))].sort().reverse();
     body = seasons.map(s => `<h2 style="margin-top:24px">Season ${s}${s === season() ? ' (current)' : ''}</h2>${renderBests(bestsFor(s), false)}`).join('');
   } else {
     const groups = {};
-    for (const w of S.workouts) { if (mode === 'weeks' && w.date > addDays(ws0, 6)) continue; (groups[periodKey(w, mode)] ||= []).push(w); }
+    for (const w of hist) { if (mode === 'weeks' && w.date > addDays(ws0, 6)) continue; (groups[periodKey(w, mode)] ||= []).push(w); }
     const keys = Object.keys(groups).sort().reverse();
     body = keys.length ? keys.map(k => {
       const list = groups[k].slice().sort((a, b) => a.date < b.date ? -1 : 1), t = totalsOf(list);
@@ -782,6 +784,7 @@ function vMore() {
   <div><label>Suggest max at % of est. 1RM</label><input type="number" step="any" inputmode="decimal" data-set="tmPct" value="${S.settings.tmPct}"></div></div>
   <div class="grid2"><div><label>Default rest, lifts (sec)</label><input type="number" step="any" inputmode="numeric" data-set="defaultRest" value="${S.settings.defaultRest ?? 90}"></div>
   <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div>
+  <label>Archives start date (clear it to show everything)</label><input type="date" data-hist value="${S.settings.histStart ?? '2026-12-21'}">
   <label>Keep screen on while app is open</label><select data-setb="keepAwake"><option value="1" ${S.settings.keepAwake !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.keepAwake === false ? 'selected' : ''}>Off</option></select></div>
   <h2>Load a plan</h2>
   <div class="card"><div class="mute">Paste plan JSON (workouts with a date, type and title; lifts take <code>entries</code> with a <code>scheme</code> like <code>"5x2@65%"</code>). Plans stay on this phone.</div>
@@ -873,6 +876,7 @@ document.addEventListener('change', ev => {
   if (ds.form) { UI.form[ds.form] = t.value; if (ds.form === 'type') { UI.form.test = ''; UI.form.preset = ''; } if (ds.form === 'machine') UI.form.test = ''; if (['type', 'machine'].includes(ds.form)) render(); return; }
   if (ds.wid && ds.f) { const w = S.workouts.find(x => x.id === ds.wid); w.entries[+ds.e].sets[+ds.s][ds.f] = t.value; save(); return; }
   if (ds.wid && ds.a) { const w = S.workouts.find(x => x.id === ds.wid); if (ds.a === 'machine') w.machine = t.value; else w.act[ds.a] = t.value; save(); return; }
+  if ('hist' in ds) { S.settings.histStart = t.value; save(); return; }
   if ('c2token' in ds) { c2Cfg().token = t.value.trim(); save(); return; }
   if (ds.tm) { setTM(ds.tm, t.value); return render(); }
   if (ds.setb) { S.settings[ds.setb] = t.value === '1'; save(); syncWake(); return; }
