@@ -111,8 +111,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.18';
+const APP_VERSION = '2.19';
 const RELEASES = [
+  { v: '2.19', date: '2026-12-29', notes: ['Daily fuel card at the top of Today: day type, eating window, rough macros and a reminder. Load your private fuel file once in More.', 'Plan changed lets you move, swap or drop today\u2019s workout. Rough night adds a quick reminder.'] },
   { v: '2.18', date: '2026-12-27', notes: ['More: Backup now sits above the release notes.'] },
   { v: '2.17', date: '2026-12-27', notes: ['Fixed: exercise names no longer overlap their descriptions. The description now sits under the name.', 'Snack cards show the lightning bolt instead of a plus sign.'] },
   { v: '2.16', date: '2026-12-26', notes: ['Archives now start the week of Dec 21, 2026, so old Concept2 history no longer shows there. Nothing is deleted, and Maxes still counts this season\u2019s erg bests. Change the start date in More.'] },
@@ -634,7 +635,7 @@ function vPlan() {
 function vForm() {
   const f = UI.form, planned = f.ctx !== 'today';
   const tests = f.type === 'swim' ? SWIM_TESTS.map(t => [t.key, t.name]) : f.type === 'erg' && f.machine !== 'bike' ? ERG_DISTS.map(d => [`erg:${f.machine}:${d}`, ergLabel(d)]) : [];
-  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : 'Custom workout for today'}</b>
+  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : f.swap ? 'Replacement workout' : 'Custom workout for today'}</b>
     <div class="grid2"><div><label>Type</label><select data-form="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
     ${f.type === 'erg' ? `<div><label>Machine</label><select data-form="machine">${Object.entries(MACH).map(([k, v]) => `<option value="${k}" ${f.machine === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : '<div></div>'}</div>
     ${tests.length ? `<label>Test (optional)</label><select data-form="test"><option value="">None</option>${tests.map(([k, n]) => `<option value="${esc(k)}" ${f.test === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
@@ -642,6 +643,54 @@ function vForm() {
     ${planned ? `<label>Description</label><textarea data-form="desc" placeholder="What is planned?">${esc(f.desc)}</textarea>` : ''}
     <div class="row" style="margin-top:10px"><button class="pri sp" data-act="form-save">Add</button><button data-act="form-cancel">Cancel</button></div></div>`;
 }
+/* ================= daily fuel card ================= */
+/* Numbers live only in the private fuel file on this phone (S.fuel). This repo is public. */
+const FUEL_DAYS = [
+  { key: 'rest', name: 'Rest and Recover', cheer: 'Recovery is where the gains land. You\u2019ve GOT this! \u2728' },
+  { key: 'training', name: 'Fuel for Training', cheer: 'You showed up! Feed the engine. You\u2019re building a stronger you! \ud83d\udcaa\ud83d\udd25' },
+  { key: 'endurance', name: 'Fuel for Endurance', cheer: 'BIG DAY! You trained for this. Fuel up and go crush it! \ud83c\udf0a' }
+];
+const FUEL_FIELDS = ['window', 'protein', 'carbs', 'fat', 'reminder'];
+function fuelRankOf(w) {
+  const title = String(w.title || '');
+  if (/100\s*[x\u00d7]\s*100(?!\d)|long swim/i.test(title)) return 2;
+  if (w.snack) return w.snackLabel === 'HIIT' ? 1 : 0;
+  if (w.type === 'swim' || w.type === 'lift' || /\bhiit\b/i.test(title)) return 1;
+  if (w.type === 'erg' && w.test) {
+    const m = +w.test.split(':')[2];
+    return w.cid && m <= 500 ? 0 : 1; // synced 500s are the daily January metres, not a test
+  }
+  return 0;
+}
+const fuelRank = date => S.workouts.reduce((r, w) => w.date === date ? Math.max(r, fuelRankOf(w)) : r, 0);
+/* peak = the most fuelled type seen today, so a same-day change never pushes the window later */
+function fuelToday() {
+  const td = todayStr(), rank = fuelRank(td);
+  if (!S.fuelDay || S.fuelDay.date !== td) { S.fuelDay = { date: td, peak: rank, rough: false }; save(); }
+  else if (rank > S.fuelDay.peak) { S.fuelDay.peak = rank; save(); }
+  return { rank, peak: S.fuelDay.peak, rough: S.fuelDay.rough };
+}
+function fuelCard() {
+  const f = fuelToday(), day = FUEL_DAYS[f.rank], cfg = S.fuel;
+  const c = cfg && cfg[day.key], win = cfg && cfg[FUEL_DAYS[f.peak].key].window;
+  const open = S.workouts.filter(w => w.date === todayStr() && !w.done && fuelRankOf(w) > 0);
+  const changed = open.length && UI.fuelPlan ? open.map(w => `<div style="margin-top:8px"><b>${esc(w.title || TYPES[w.type].label)}</b><div class="grid3" style="margin-top:4px">
+      <button class="sm" data-act="fuel-move" data-id="${w.id}">Move it</button><button class="sm" data-act="fuel-swap" data-id="${w.id}">Swap it</button><button class="sm" data-act="fuel-drop" data-id="${w.id}">Let it go</button></div></div>`).join('') : '';
+  return `<div class="card" id="fuel" style="border-color:var(--acc)"><div class="row"><b class="sp">${day.name}</b>${c ? `<span class="pill">${esc(win)}</span>` : ''}</div>
+    ${c ? `<div style="margin-top:4px"><span style="white-space:nowrap">Protein ${esc(c.protein)}</span> \u00b7 <span style="white-space:nowrap">Carbs ${esc(c.carbs)}</span> \u00b7 <span style="white-space:nowrap">Fat ${esc(c.fat)}</span></div>` : ''}
+    <div style="margin-top:6px;font-weight:650">${day.cheer}</div>
+    <div class="mute" style="margin-top:4px">${c ? esc(c.reminder) : 'Load your fuel file in More to see your window and macros.'}</div>
+    ${f.rank < f.peak ? '<div class="mute"><b>Already eaten? Carry on.</b></div>' : ''}
+    ${f.rough ? '<div style="margin-top:6px;color:var(--acc);font-weight:650">Hungry early? Eat. Protein first.</div>' : ''}
+    <div class="row" style="margin-top:8px">${open.length ? `<button class="sm sp" data-act="fuel-plan">Plan changed</button>` : '<span class="sp"></span>'}<button class="sm" data-act="fuel-rough" style="min-height:30px;font-size:12px;color:var(--mute)">Rough night</button></div>${changed}</div>`;
+}
+function loadFuel(text) {
+  const j = JSON.parse(text);
+  const ok = d => j[d.key] && FUEL_FIELDS.every(k => typeof j[d.key][k] === 'string' && j[d.key][k]);
+  if (!FUEL_DAYS.every(ok)) throw new Error('That is not a fuel file.');
+  S.fuel = Object.fromEntries(FUEL_DAYS.map(d => [d.key, Object.fromEntries(FUEL_FIELDS.map(k => [k, j[d.key][k]]))]));
+}
+
 function janCard() {
   const now = new Date(); if (now.getMonth() !== 0) return '';
   const y = now.getFullYear(), td = todayStr(), meters = {};
@@ -662,7 +711,7 @@ function vToday() {
   const todays = sorted(S.workouts.filter(w => w.date === td));
   const missed = S.workouts.filter(w => !w.done && !w.addon && w.date >= ws && w.date < td);
   return `<div class="brand">Swim. Lift. Erg.</div><h1>Today</h1><div class="mute" style="margin-bottom:10px">${fmtShort(td)}</div>
-  ${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">⚡ Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Custom workout</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
+  ${UI.snack ? '' : fuelCard()}${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">⚡ Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Custom workout</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
   ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Custom workout to log one, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
@@ -788,6 +837,9 @@ function vMore() {
   <div><label>Auto-start rest timer</label><select data-setb="autoRest"><option value="1" ${S.settings.autoRest !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.autoRest === false ? 'selected' : ''}>Off</option></select></div></div>
   <label>Archives start date (clear it to show everything)</label><input type="date" data-hist value="${S.settings.histStart ?? '2026-12-21'}">
   <label>Keep screen on while app is open</label><select data-setb="keepAwake"><option value="1" ${S.settings.keepAwake !== false ? 'selected' : ''}>On</option><option value="0" ${S.settings.keepAwake === false ? 'selected' : ''}>Off</option></select></div>
+  <h2>Fuel card</h2>
+  <div class="card"><div class="mute">${S.fuel ? 'Fuel file loaded. Load a new one any time to change the numbers.' : 'No fuel file loaded yet.'} It stays on this phone and is included in backups.</div>
+    <button style="width:100%;margin-top:8px" data-act="fuel-file">Load fuel file</button></div>
   <h2>Load a plan</h2>
   <div class="card"><div class="mute">Paste plan JSON (workouts with a date, type and title; lifts take <code>entries</code> with a <code>scheme</code> like <code>"5x2@65%"</code>). Plans stay on this phone.</div>
     <textarea class="code" id="planjson" spellcheck="false" placeholder='{"workouts":[{"date":"2027-02-08","type":"swim","title":"Masters","desc":"Main set 5x400"}]}'>${esc(UI.planText || '')}</textarea>
@@ -852,6 +904,12 @@ document.addEventListener('click', async ev => {
     const nw = snackWorkout(sn); S.workouts.push(nw); UI.snack = null; save(); toast(sn.name + ' added to today');
     setTimeout(() => { const el = document.querySelector('[data-card="' + nw.id + '"]'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); return;
   }
+  if (a === 'fuel-plan') { UI.fuelPlan = !UI.fuelPlan; return render(); }
+  if (a === 'fuel-rough') { fuelToday(); S.fuelDay.rough = true; save(); return render(); }
+  if (a === 'fuel-move') { const w = W(d.id); if (!w || w.done) return; w.date = addDays(todayStr(), 1); UI.fuelPlan = false; UI.open[mondayOf(w.date)] = true; save(); return toast('Moved to tomorrow'); }
+  if (a === 'fuel-drop') { const w = W(d.id); if (!w || w.done || !confirm('Drop this workout? No make-up needed.')) return; S.workouts = S.workouts.filter(x => x.id !== w.id); UI.fuelPlan = false; save(); return render(); }
+  if (a === 'fuel-swap') { UI.fuelPlan = false; UI.snack = null; UI.form = { ctx: 'today', type: 'swim', machine: 'row', test: '', title: '', desc: '', swap: d.id }; render(); const el = $('[data-form=type]'); if (el) el.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'fuel-file') return pickFile(a);
   if (a === 'form-open') { UI.form = { ctx: d.ctx, type: 'swim', machine: 'row', test: '', title: '', desc: '' }; return render(); }
   if (a === 'form-cancel') { UI.form = null; return render(); }
   if (a === 'form-save') return saveForm();
@@ -894,6 +952,7 @@ function saveForm() {
   if (!title) title = f.preset || TYPES[f.type].label;
   const w = newWorkout({ date, type: f.type, title, desc: f.desc || '', addon: !planned, test: f.test || null, machine: f.type === 'erg' ? f.machine : null });
   if (f.type === 'lift' && f.preset) w.entries = [blankEntry(f.preset, prFromName(f.preset))];
+  if (f.swap && !planned) S.workouts = S.workouts.filter(x => x.id !== f.swap || x.done);
   S.workouts.push(w); UI.form = null; save();
   if (planned) { UI.open[mondayOf(date)] = true; UI.sel = w.id; }
   render();
@@ -957,14 +1016,15 @@ function pickFile(mode) {
           for (const c of r.list) if (!have.has(c.id)) { S.workouts.push(cardioToWorkout(c)); added++; }
           save(); UI.c2msg = `Added ${added}, already had ${r.list.length - added}, skipped ${r.skipped} (other machine types or empty).`;
         }
-      } else if (mode === 'plan-file') { UI.planText = text; UI.msg = `File read: ${text.length.toLocaleString()} characters. Tap Load plan.`; }
+      } else if (mode === 'fuel-file') { loadFuel(text); save(); return toast('Fuel file loaded'); }
+      else if (mode === 'plan-file') { UI.planText = text; UI.msg = `File read: ${text.length.toLocaleString()} characters. Tap Load plan.`; }
       else {
         const j = JSON.parse(text);
         if (!(j.v === 2 || j.program)) throw new Error('Not a Swim. Lift. Erg. backup');
         if (!confirm('Replace everything on this phone with the backup?')) return;
-        const tok = c2Cfg().token; S = j.v === 2 ? j : migrateV1(j); c2Cfg().token = tok; save(); return toast('Backup restored');
+        const tok = c2Cfg().token, fuel = S.fuel; S = j.v === 2 ? j : migrateV1(j); c2Cfg().token = tok; if (!S.fuel && fuel) S.fuel = fuel; save(); return toast('Backup restored');
       }
-    } catch (e) { UI.c2msg = 'Import failed: ' + e.message; }
+    } catch (e) { UI.c2msg = 'Import failed: ' + e.message; if (mode === 'fuel-file') return toast('Could not load that fuel file'); }
     render();
   };
   f.click();
@@ -1131,7 +1191,10 @@ document.addEventListener('pointercancel', ev => endDrag(ev, true));
 
 /* ================= boot ================= */
 render(); drawTimer(true); syncWake(); document.addEventListener('visibilitychange', syncWake);
-autoSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSync(); });
+autoSync(); document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  autoSync(); const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) render();
+});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__t = { TM, parseRest, mapC2Results, getS: () => S, setS: v => { S = v; save(); render(); }, migrateV1, parseConcept2CSV, totalsOf, bestsFor, seasonOf, planWeekStart, parseScheme };
