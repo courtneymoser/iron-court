@@ -111,8 +111,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.19';
+const APP_VERSION = '2.20';
 const RELEASES = [
+  { v: '2.20', date: '2026-12-29', notes: ['\u201cStart a snack\u201d is now \u201cMini workout\u201d, so it cannot be mistaken for food.', 'Removed the Plan changed and Rough night buttons from the fuel card. The card still updates when you change workouts.'] },
   { v: '2.19', date: '2026-12-29', notes: ['Daily fuel card at the top of Today: day type, eating window, rough macros and a reminder. Load your private fuel file once in More.', 'Plan changed lets you move, swap or drop today\u2019s workout. Rough night adds a quick reminder.'] },
   { v: '2.18', date: '2026-12-27', notes: ['More: Backup now sits above the release notes.'] },
   { v: '2.17', date: '2026-12-27', notes: ['Fixed: exercise names no longer overlap their descriptions. The description now sits under the name.', 'Snack cards show the lightning bolt instead of a plus sign.'] },
@@ -256,7 +257,7 @@ const SNACKS = [
   { id: 'pu-band', cat: 'Pull-up', name: 'Banded Pull-Ups', mins: 8, equip: 'Pull-up rig, bands, box', ex: [
     { name: 'Dead Hang', kind: 'time', count: 2, target: 'log the time; stop before grip fails', rest: '45 sec' },
     { name: 'Banded Pull-Up', kind: 'reps', scheme: '4x3-5', target: 'lighter band once you reach 5 on every set', rest: '60-90 sec' }] },
-  { id: 'push-up', cat: 'Push-up', name: 'Push-Up Snack', mins: 7, equip: 'Bodyweight, box', ex: [
+  { id: 'push-up', cat: 'Push-up', name: 'Push-Up Basics', mins: 7, equip: 'Bodyweight, box', ex: [
     { name: 'Push-Up', kind: 'reps', scheme: '3x8-12', target: 'hands on a box if form breaks', rest: '45 sec' },
     { name: 'Box Pike Push-Up', kind: 'reps', scheme: '3x6-10', target: 'feet on the floor, hands on the box', rest: '45 sec' },
     { name: 'Slow Push-Up', kind: 'reps', scheme: '2x5', target: '3 sec down, 1 sec up', rest: '45 sec' }] },
@@ -341,8 +342,8 @@ function vSnacks() {
       ${open && sn.warm ? '<div class="mute" style="margin-top:4px">Warm up 2 minutes first (jump rope, easy jog, air squats). These are max effort, and the warm-up gets blood to the muscles you are about to hammer.</div>' : ''}
       ${open ? sn.ex.map(e => `<div style="margin-top:6px"><b>${esc(e.name)}</b> <span class="mute">${esc(e.target || (e.scheme ? e.scheme.replace(/^(\d+)x/, '$1 \u00d7 ') : ''))}${e.target && e.scheme && e.scheme !== '1x1' ? ' \u00b7 ' + esc(e.scheme) : ''}</span></div>`).join('') + `<button class="pri" style="width:100%;margin-top:10px" data-act="snack-add" data-id="${sn.id}">Add to today</button>` : ''}</div>`;
   }).join('');
-  return `<div class="card" style="border-color:var(--acc);margin-bottom:12px"><div class="row"><b class="sp">Choose a snack</b><button class="sm" data-act="snack-close">Close</button></div>
-    <div class="mute" style="margin:4px 0 8px">Snacks are 5 to 10 minutes (the harder handstand ones run about 12). HIIT and Kettlebell are short full workouts, 15 minutes at most. Everything uses home equipment.</div>
+  return `<div class="card" style="border-color:var(--acc);margin-bottom:12px"><div class="row"><b class="sp">Choose a mini workout</b><button class="sm" data-act="snack-close">Close</button></div>
+    <div class="mute" style="margin:4px 0 8px">Mini workouts are 5 to 10 minutes (the harder handstand ones run about 12). HIIT and Kettlebell are short full workouts, 15 minutes at most. Everything uses home equipment.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${u.cat === 'HIIT' ? `<div class="mute" style="margin-top:8px">${hiitAgo()}</div>` : ''}${cards || '<div class="mute" style="margin-top:8px">Nothing here yet.</div>'}</div>`;
 }
 function newWorkout(o) {
@@ -600,7 +601,7 @@ function wcard(w, opts = {}) {
   return `<div class="wc ${w.done ? 'done' : ''}" data-wid="${w.id}">
     ${w.done || opts.noDrag ? '<div class="handle" style="opacity:.25">✓</div>' : '<div class="handle" data-handle title="Drag to another day">⠿</div>'}
     <div class="body" data-act="sel" data-id="${w.id}">
-      <div class="row"><span>${w.snack ? '⚡' : t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
+      <div class="row"><span>${w.snack ? '⚡' : t.icon}</span><b>${esc(w.title || t.label)}</b>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel && w.snackLabel !== 'snack' ? w.snackLabel : 'mini') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">done</span>' : ''}<span class="sp"></span></div>
       ${sel ? (w.done ? doneSummary(w) : planSummary(w)) : `<div class="mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.done ? stripTags(doneSummary(w)) : (w.type === 'lift' || (!w.desc && w.entries.length)) ? w.entries.filter(e => !/optional/i.test(e.name)).map(e => e.name).join(' · ') : (w.desc || ''))}</div>`}
       ${sel && w.desc && w.type === 'lift' ? `<div class="mute" style="margin-top:4px">${esc(w.desc)}</div>` : ''}
       ${!w.done && !sel && w.date < todayStr() ? `<div class="row" style="margin-top:6px"><span class="pill" style="color:var(--warn)">not done</span><button class="sm" data-act="mv" data-to="tomorrow" data-id="${w.id}">Move to tomorrow</button></div>` : ''}
@@ -635,7 +636,7 @@ function vPlan() {
 function vForm() {
   const f = UI.form, planned = f.ctx !== 'today';
   const tests = f.type === 'swim' ? SWIM_TESTS.map(t => [t.key, t.name]) : f.type === 'erg' && f.machine !== 'bike' ? ERG_DISTS.map(d => [`erg:${f.machine}:${d}`, ergLabel(d)]) : [];
-  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : f.swap ? 'Replacement workout' : 'Custom workout for today'}</b>
+  return `<div class="card" style="margin:8px 0;border-color:var(--acc)"><b>${planned ? 'Add to plan' : 'Custom workout for today'}</b>
     <div class="grid2"><div><label>Type</label><select data-form="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
     ${f.type === 'erg' ? `<div><label>Machine</label><select data-form="machine">${Object.entries(MACH).map(([k, v]) => `<option value="${k}" ${f.machine === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : '<div></div>'}</div>
     ${tests.length ? `<label>Test (optional)</label><select data-form="test"><option value="">None</option>${tests.map(([k, n]) => `<option value="${esc(k)}" ${f.test === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
@@ -666,23 +667,18 @@ const fuelRank = date => S.workouts.reduce((r, w) => w.date === date ? Math.max(
 /* peak = the most fuelled type seen today, so a same-day change never pushes the window later */
 function fuelToday() {
   const td = todayStr(), rank = fuelRank(td);
-  if (!S.fuelDay || S.fuelDay.date !== td) { S.fuelDay = { date: td, peak: rank, rough: false }; save(); }
+  if (!S.fuelDay || S.fuelDay.date !== td) { S.fuelDay = { date: td, peak: rank }; save(); }
   else if (rank > S.fuelDay.peak) { S.fuelDay.peak = rank; save(); }
-  return { rank, peak: S.fuelDay.peak, rough: S.fuelDay.rough };
+  return { rank, peak: S.fuelDay.peak };
 }
 function fuelCard() {
   const f = fuelToday(), day = FUEL_DAYS[f.rank], cfg = S.fuel;
   const c = cfg && cfg[day.key], win = cfg && cfg[FUEL_DAYS[f.peak].key].window;
-  const open = S.workouts.filter(w => w.date === todayStr() && !w.done && fuelRankOf(w) > 0);
-  const changed = open.length && UI.fuelPlan ? open.map(w => `<div style="margin-top:8px"><b>${esc(w.title || TYPES[w.type].label)}</b><div class="grid3" style="margin-top:4px">
-      <button class="sm" data-act="fuel-move" data-id="${w.id}">Move it</button><button class="sm" data-act="fuel-swap" data-id="${w.id}">Swap it</button><button class="sm" data-act="fuel-drop" data-id="${w.id}">Let it go</button></div></div>`).join('') : '';
   return `<div class="card" id="fuel" style="border-color:var(--acc)"><div class="row"><b class="sp">${day.name}</b>${c ? `<span class="pill">${esc(win)}</span>` : ''}</div>
     ${c ? `<div style="margin-top:4px"><span style="white-space:nowrap">Protein ${esc(c.protein)}</span> \u00b7 <span style="white-space:nowrap">Carbs ${esc(c.carbs)}</span> \u00b7 <span style="white-space:nowrap">Fat ${esc(c.fat)}</span></div>` : ''}
     <div style="margin-top:6px;font-weight:650">${day.cheer}</div>
     <div class="mute" style="margin-top:4px">${c ? esc(c.reminder) : 'Load your fuel file in More to see your window and macros.'}</div>
-    ${f.rank < f.peak ? '<div class="mute"><b>Already eaten? Carry on.</b></div>' : ''}
-    ${f.rough ? '<div style="margin-top:6px;color:var(--acc);font-weight:650">Hungry early? Eat. Protein first.</div>' : ''}
-    <div class="row" style="margin-top:8px">${open.length ? `<button class="sm sp" data-act="fuel-plan">Plan changed</button>` : '<span class="sp"></span>'}<button class="sm" data-act="fuel-rough" style="min-height:30px;font-size:12px;color:var(--mute)">Rough night</button></div>${changed}</div>`;
+    ${f.rank < f.peak ? '<div class="mute"><b>Already eaten? Carry on.</b></div>' : ''}</div>`;
 }
 function loadFuel(text) {
   const j = JSON.parse(text);
@@ -711,7 +707,7 @@ function vToday() {
   const todays = sorted(S.workouts.filter(w => w.date === td));
   const missed = S.workouts.filter(w => !w.done && !w.addon && w.date >= ws && w.date < td);
   return `<div class="brand">Swim. Lift. Erg.</div><h1>Today</h1><div class="mute" style="margin-bottom:10px">${fmtShort(td)}</div>
-  ${UI.snack ? '' : fuelCard()}${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">⚡ Start a snack</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Custom workout</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab snacks count)</div>`}
+  ${UI.snack ? '' : fuelCard()}${janCard()}${UI.snack ? vSnacks() : ''}${UI.form && UI.form.ctx === 'today' ? vForm() : (UI.snack ? '' : '<div class="row" style="margin-bottom:8px"><button class="sm sp" data-act="snack-open">⚡ Mini workout</button><button class="sm sp" data-act="form-open" data-ctx="today">+ Custom workout</button></div>')}${UI.snack ? '' : `<div class="mute" style="margin-bottom:12px">Core sessions this week: <b>${coreWeek()}</b> of 3${coreWeek() >= 3 ? ' ✓' : ''} (ab mini workouts count)</div>`}
   ${todays.length ? todays.map(vWork).join('') : '<div class="card"><b>Nothing planned today.</b><div class="mute">Use Custom workout to log one, or open Plan to schedule one.</div></div>'}
   ${missed.length ? `<h2>Earlier this week, not done</h2>${missed.map(w => `<div class="card row"><div class="sp"><b>${TYPES[w.type].icon} ${esc(w.title)}</b><div class="mute">${fmtShort(w.date)}</div></div><button class="sm" data-act="totoday" data-id="${w.id}">Move to today</button></div>`).join('')}` : ''}`;
 }
@@ -762,7 +758,7 @@ function vEntries(w) {
 }
 function vWork(w) {
   const t = TYPES[w.type];
-  const head = `<div class="row"><span style="font-size:22px">${w.snack ? '⚡' : t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel || 'snack') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
+  const head = `<div class="row"><span style="font-size:22px">${w.snack ? '⚡' : t.icon}</span><h3 class="sp">${esc(w.title || t.label)}</h3>${w.addon ? `<span class="pill">${w.snack ? (w.snackLabel && w.snackLabel !== 'snack' ? w.snackLabel : 'mini') : w.cid ? 'Concept2' : 'custom'}</span>` : ''}${w.done ? '<span class="pill ok">complete</span>' : (() => { const n = w.entries.reduce((a, e) => a + e.sets.length, 0), d = w.entries.reduce((a, e) => a + e.sets.filter(x => x.done).length, 0); return n ? `<span class="pill">${d}/${n} sets</span>` : ''; })()}</div>`;
   if (w.done) return `<div class="card" data-card="${w.id}">${head}${doneSummary(w)}<button class="sm" style="margin-top:8px" data-act="reopen" data-id="${w.id}">Reopen</button> <button class="sm warn" style="margin-top:8px" data-act="del" data-id="${w.id}">Delete</button></div>`;
   let body = '';
   if (w.type === 'lift') {
@@ -904,11 +900,6 @@ document.addEventListener('click', async ev => {
     const nw = snackWorkout(sn); S.workouts.push(nw); UI.snack = null; save(); toast(sn.name + ' added to today');
     setTimeout(() => { const el = document.querySelector('[data-card="' + nw.id + '"]'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); return;
   }
-  if (a === 'fuel-plan') { UI.fuelPlan = !UI.fuelPlan; return render(); }
-  if (a === 'fuel-rough') { fuelToday(); S.fuelDay.rough = true; save(); return render(); }
-  if (a === 'fuel-move') { const w = W(d.id); if (!w || w.done) return; w.date = addDays(todayStr(), 1); UI.fuelPlan = false; UI.open[mondayOf(w.date)] = true; save(); return toast('Moved to tomorrow'); }
-  if (a === 'fuel-drop') { const w = W(d.id); if (!w || w.done || !confirm('Drop this workout? No make-up needed.')) return; S.workouts = S.workouts.filter(x => x.id !== w.id); UI.fuelPlan = false; save(); return render(); }
-  if (a === 'fuel-swap') { UI.fuelPlan = false; UI.snack = null; UI.form = { ctx: 'today', type: 'swim', machine: 'row', test: '', title: '', desc: '', swap: d.id }; render(); const el = $('[data-form=type]'); if (el) el.scrollIntoView({ block: 'center' }); return; }
   if (a === 'fuel-file') return pickFile(a);
   if (a === 'form-open') { UI.form = { ctx: d.ctx, type: 'swim', machine: 'row', test: '', title: '', desc: '' }; return render(); }
   if (a === 'form-cancel') { UI.form = null; return render(); }
@@ -952,7 +943,6 @@ function saveForm() {
   if (!title) title = f.preset || TYPES[f.type].label;
   const w = newWorkout({ date, type: f.type, title, desc: f.desc || '', addon: !planned, test: f.test || null, machine: f.type === 'erg' ? f.machine : null });
   if (f.type === 'lift' && f.preset) w.entries = [blankEntry(f.preset, prFromName(f.preset))];
-  if (f.swap && !planned) S.workouts = S.workouts.filter(x => x.id !== f.swap || x.done);
   S.workouts.push(w); UI.form = null; save();
   if (planned) { UI.open[mondayOf(date)] = true; UI.sel = w.id; }
   render();
