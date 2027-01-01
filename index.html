@@ -111,8 +111,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ca
 <input type="file" id="file" hidden>
 <script>
 'use strict';
-const APP_VERSION = '2.20';
+const APP_VERSION = '2.22';
 const RELEASES = [
+  { v: '2.22', date: '2026-12-31', notes: ['The 3-week average and last set now leave out warm-up sets.'] },
+  { v: '2.21', date: '2026-12-31', notes: ['Fuel card shows your Cronometer template name, labels the eating window, and its encouragement follows what you have logged.', 'Warm-ups now go after earlier warm-ups, before your working sets.', 'Bodyweight moves no longer ask for weight. Weighted moves show your last set and 3-week average.', 'Tap an empty time box to run a stopwatch that saves your time.', 'Abs and mini workouts no longer show a Minutes box or 0 min.'] },
   { v: '2.20', date: '2026-12-29', notes: ['\u201cStart a snack\u201d is now \u201cMini workout\u201d, so it cannot be mistaken for food.', 'Removed the Plan changed and Rough night buttons from the fuel card. The card still updates when you change workouts.'] },
   { v: '2.19', date: '2026-12-29', notes: ['Daily fuel card at the top of Today: day type, eating window, rough macros and a reminder. Load your private fuel file once in More.', 'Plan changed lets you move, swap or drop today\u2019s workout. Rough night adds a quick reminder.'] },
   { v: '2.18', date: '2026-12-27', notes: ['More: Backup now sits above the release notes.'] },
@@ -589,11 +591,11 @@ function doneSummary(w) {
   const a = w.act; let s = '';
   if (w.type === 'swim') s = `${fmtNum(a.m / YD)} yd (${fmtNum(a.m)} m)${a.sec ? ' · ' + fmtHMS(a.sec) : ''}`;
   else if (w.type === 'erg') s = `${MACH[w.machine] || 'Erg'} ${fmtNum(a.m)} m${a.sec ? ' · ' + fmtT(a.sec) + (w.machine !== 'bike' ? ' · ' + pace500(a.sec, a.m) + '/500m' : '') : ''}`;
-  else s = `${Math.round((a.sec || 0) / 60)} min`;
+  else s = a.sec > 0 && w.type !== 'core' ? `${Math.round(a.sec / 60)} min` : '';
   if (a.times && a.times.length) s += ` · ${a.times.map(fmtT).join(', ')}`;
   if (a.interval) s += ` · ${a.interval} interval`;
   if (a.count) s += ` · ${a.count} × 100`;
-  return `<div class="mute">${esc(s)}</div>${entriesLog(w)}${a.notes ? `<div class="mute">${esc(a.notes)}</div>` : ''}`;
+  return `${s ? `<div class="mute">${esc(s)}</div>` : ''}${entriesLog(w)}${a.notes ? `<div class="mute">${esc(a.notes)}</div>` : ''}`;
 }
 function wcard(w, opts = {}) {
   const t = TYPES[w.type];
@@ -647,9 +649,9 @@ function vForm() {
 /* ================= daily fuel card ================= */
 /* Numbers live only in the private fuel file on this phone (S.fuel). This repo is public. */
 const FUEL_DAYS = [
-  { key: 'rest', name: 'Rest and Recover', cheer: 'Recovery is where the gains land. You\u2019ve GOT this! \u2728' },
-  { key: 'training', name: 'Fuel for Training', cheer: 'You showed up! Feed the engine. You\u2019re building a stronger you! \ud83d\udcaa\ud83d\udd25' },
-  { key: 'endurance', name: 'Fuel for Endurance', cheer: 'BIG DAY! You trained for this. Fuel up and go crush it! \ud83c\udf0a' }
+  { key: 'rest', name: 'Rest Day', cheer: ['Recovery is where the gains land. You\u2019ve GOT this! \u2728', 'Extra work on a rest day. Nicely done, now recover. \u2728', 'Extra work on a rest day. Nicely done, now recover. \u2728'] },
+  { key: 'training', name: 'Regular Training Day', cheer: ['Training is on deck. Fuel it, then go get it! \ud83d\udcaa', 'Off to a good start. Finish strong! \ud83d\udcaa', 'You showed up! Feed the engine. You\u2019re building a stronger you! \ud83d\udcaa\ud83d\udd25'] },
+  { key: 'endurance', name: 'Endurance Day', cheer: ['BIG DAY! You trained for this. Fuel up and go crush it! \ud83c\udf0a', 'You are in it. Keep fueling and keep going! \ud83c\udf0a', 'BIG DAY, DONE! You did the work. Now refuel. \ud83c\udf0a'] }
 ];
 const FUEL_FIELDS = ['window', 'protein', 'carbs', 'fat', 'reminder'];
 function fuelRankOf(w) {
@@ -671,12 +673,21 @@ function fuelToday() {
   else if (rank > S.fuelDay.peak) { S.fuelDay.peak = rank; save(); }
   return { rank, peak: S.fuelDay.peak };
 }
+/* 0 = nothing logged yet, 1 = part way, 2 = all done. Rest days look at anything done today. */
+function fuelProgress(rank) {
+  const all = S.workouts.filter(w => w.date === todayStr());
+  const list = rank ? all.filter(w => fuelRankOf(w) > 0) : all;
+  if (list.length && list.every(w => w.done)) return 2;
+  if (!rank) return list.some(w => w.done) ? 2 : 0;
+  return list.some(w => w.done || w.entries.some(e => e.sets.some(x => x.done))) ? 1 : 0;
+}
 function fuelCard() {
   const f = fuelToday(), day = FUEL_DAYS[f.rank], cfg = S.fuel;
   const c = cfg && cfg[day.key], win = cfg && cfg[FUEL_DAYS[f.peak].key].window;
-  return `<div class="card" id="fuel" style="border-color:var(--acc)"><div class="row"><b class="sp">${day.name}</b>${c ? `<span class="pill">${esc(win)}</span>` : ''}</div>
+  return `<div class="card" id="fuel" style="border-color:var(--acc)"><div class="mute">Cronometer Template:</div><b style="font-size:18px">${day.name}</b>
+    ${c ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card2)">\ud83c\udf7d\ufe0f Eating window: <b>${esc(win)}</b></div>` : ''}
     ${c ? `<div style="margin-top:4px"><span style="white-space:nowrap">Protein ${esc(c.protein)}</span> \u00b7 <span style="white-space:nowrap">Carbs ${esc(c.carbs)}</span> \u00b7 <span style="white-space:nowrap">Fat ${esc(c.fat)}</span></div>` : ''}
-    <div style="margin-top:6px;font-weight:650">${day.cheer}</div>
+    <div style="margin-top:6px;font-weight:650">${day.cheer[fuelProgress(f.rank)]}</div>
     <div class="mute" style="margin-top:4px">${c ? esc(c.reminder) : 'Load your fuel file in More to see your window and macros.'}</div>
     ${f.rank < f.peak ? '<div class="mute"><b>Already eaten? Carry on.</b></div>' : ''}</div>`;
 }
@@ -725,6 +736,21 @@ function exLabelMap(w) {
   });
   return map;
 }
+const BODYWEIGHT = /(box|broad|tuck) jumps?|jump rope|dead bug|bird dog|push-?ups?|pull-?ups?|chin-?ups?|burpee|air squat|mountain climber|wall walk|leg raise|knee raise|shoulder tap|heel pull|leg lift|tuck to pike|pike walk|inverted row|pull-?apart|\bband(ed)?\b/i;
+const LOADED = /weighted|dumbbell|\bdb\b|barbell|\bkb\b|kettlebell|plate|hex bar|goblet/i;
+const needsWeight = e => !!e.tm || e.sets.some(s => s.fixed != null || +s.w > 0) || !BODYWEIGHT.test(e.name) || LOADED.test(e.name);
+/* last weighted set from the latest earlier session, and the mean of every weighted working set (no warm-ups) in the past 3 weeks */
+function weightHistory(name, w) {
+  const key = String(name).trim().toLowerCase(), cutoff = addDays(w.date, -21);
+  let last = null, sum = 0, n = 0;
+  const past = S.workouts.filter(x => x.id !== w.id && x.date <= w.date).sort((a, b) => (a.date + (a.doneAt || '')) < (b.date + (b.doneAt || '')) ? -1 : 1);
+  for (const x of past) for (const e of x.entries) {
+    if (e.name.trim().toLowerCase() !== key) continue;
+    for (const s of e.sets) { if (s.warm || !s.done || !(+s.w > 0)) continue; last = { w: +s.w, r: s.r, date: x.date }; if (x.date >= cutoff) { sum += +s.w; n++; } }
+  }
+  if (!last) return '';
+  return `Last set: ${fmtW(last.w)}${last.r ? ' \u00d7 ' + last.r : ''} (${fmtShort(last.date)})${n ? ` \u00b7 3-week avg: ${fmtW(Math.round(sum / n * 10) / 10)}` : ''}`;
+}
 function vEntries(w) {
   const labels = exLabelMap(w); let lastSec = null, html = '';
   w.entries.forEach((e, ei) => {
@@ -733,22 +759,23 @@ function vEntries(w) {
     lastSec = sec;
     const tot = e.sets.length, done = e.sets.filter(x => x.done).length, all = tot > 0 && done === tot;
     const key = w.id + ':' + ei, collapsed = UI.col[key] ?? all;
-    const tm = e.tm && tmVal(e.tm), lt = lastTime(e.name, w.id), kind = e.kind || 'lift';
+    const tm = e.tm && tmVal(e.tm), kind = e.kind || 'lift', weighted = (kind === 'lift' || kind === 'reps') && needsWeight(e);
+    const hist = weighted ? weightHistory(e.name, w) : '', lt = hist ? '' : lastTime(e.name, w.id);
     const link = e.group && ((w.entries[ei + 1] && w.entries[ei + 1].group === e.group) || (w.entries[ei - 1] && w.entries[ei - 1].group === e.group));
     html += `<div class="ex ${link ? 'linked' : ''}"><div class="row exh" data-act="excol" data-k="${esc(key)}"><span class="badge">${labels[ei]}</span><div class="sp"><b>${esc(e.name)}</b>${e.target && (collapsed || e.kind !== 'check') ? `<div class="mute">${esc(e.target)}</div>` : ''}</div>
       <button class="donepill ${all ? 'on' : ''}" data-act="exdone" data-id="${w.id}" data-e="${ei}">${all ? 'Done ✓' : done + '/' + tot}</button></div>`;
     if (!collapsed) {
-      html += `${lt ? `<div class="mute">Last: ${esc(lt)}</div>` : ''}${e.tm ? `<div class="mute">Max ${tm ? fmtW(tm) : 'not set (More)'}</div>` : ''}${e.rest ? `<div class="mute">Rest: ${esc(e.rest)}</div>` : ''}${e.note ? `<div class="mute" style="font-style:italic">${esc(e.note)}</div>` : ''}`;
-      if (kind === 'lift' || kind === 'reps') html += `<div class="sethead"><span>Set</span><span>Reps</span><span>Lb</span><span></span></div>`;
+      html += `${hist ? `<div class="mute">${esc(hist)}</div>` : ''}${lt ? `<div class="mute">Last: ${esc(lt)}</div>` : ''}${e.tm ? `<div class="mute">Max ${tm ? fmtW(tm) : 'not set (More)'}</div>` : ''}${e.rest ? `<div class="mute">Rest: ${esc(e.rest)}</div>` : ''}${e.note ? `<div class="mute" style="font-style:italic">${esc(e.note)}</div>` : ''}`;
+      if (kind === 'lift' || kind === 'reps') html += `<div class="sethead"><span>Set</span><span>Reps</span><span>${weighted ? 'Lb' : ''}</span><span></span></div>`;
       html += e.sets.map((s, si) => {
         const p = rx(s, e), n = s.warm ? 'W' : e.sets.slice(0, si + 1).filter(x => !x.warm).length;
         const circ = `<button class="chk ${s.done ? 'done' : ''}" data-act="chk" data-id="${w.id}" data-e="${ei}" data-s="${si}">✓</button>`;
         const dat = `data-wid="${w.id}" data-e="${ei}" data-s="${si}"`;
         if (kind === 'check') return `<div class="set2"><span class="num">${n}</span><span class="lab sp">${esc(e.target || 'Set ' + n)}</span>${circ}</div>`;
-        if (kind === 'time') return `<div class="set2"><span class="num">${n}</span><input type="text" placeholder="time, e.g. 1:32.5" value="${esc(s.t)}" ${dat} data-f="t">${circ}</div>`;
+        if (kind === 'time') return `<div class="set2"><span class="num">${n}</span><input type="text" placeholder="${s.t ? '' : '\u23f1 tap to time it'}" value="${esc(s.t)}" ${dat} data-f="t" ${s.t ? '' : 'readonly data-act="sw"'}>${circ}</div>`;
         return `<div class="set3"><span class="num">${n}</span>
           <input type="number" inputmode="numeric" placeholder="${s.reps !== '' && s.reps != null ? s.reps + (s.plus ? '+' : '') : 'reps'}" value="${esc(s.r)}" ${dat} data-f="r">
-          <input type="number" inputmode="decimal" step="any" placeholder="${p != null ? fmtW(p) : 'wt'}" value="${esc(s.w)}" ${dat} data-f="w">${circ}</div>`;
+          ${weighted ? `<input type="number" inputmode="decimal" step="any" placeholder="${p != null ? fmtW(p) : 'wt'}" value="${esc(s.w)}" ${dat} data-f="w">` : '<span></span>'}${circ}</div>`;
       }).join('');
       html += `<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="sm" data-act="delset" data-id="${w.id}" data-e="${ei}">− set</button><button class="sm" data-act="addset" data-id="${w.id}" data-e="${ei}">+ set</button>${kind === 'lift' ? `<button class="sm" data-act="addwarm" data-id="${w.id}" data-e="${ei}">+ warm-up</button>` : ''}<button class="sm" data-act="subst" data-id="${w.id}" data-e="${ei}">Substitute</button></div>`;
     }
@@ -780,7 +807,7 @@ function vWork(w) {
     else body += `<div class="grid3"><div><label>Machine</label><select data-wid="${w.id}" data-a="machine">${Object.entries(MACH).map(([k, v]) => `<option value="${k}" ${w.machine === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>${actField(w, 'dist', 'Meters', '5000', 'number')}${actField(w, 'time', 'Time', '22:30')}</div>`;
   } else {
     if (w.desc) body += `<div class="mute">Planned: ${esc(w.desc)}</div>`;
-    body += actField(w, 'min', 'Minutes', '20', 'number');
+    if (w.type !== 'core' && !w.snack) body += actField(w, 'min', 'Minutes', '20', 'number');
   }
   if (w.type !== 'lift' && w.entries.length) body += `<h2 style="margin-top:14px">Checklist</h2>` + vEntries(w) + `<div class="row" style="margin-top:12px"><input id="ae-${w.id}" placeholder="Add exercise"><button class="sm" data-act="addex" data-id="${w.id}">Add</button></div>`;
   body += `<label>Notes</label><input type="text" data-wid="${w.id}" data-a="notes" value="${esc(w.act.notes || '')}" placeholder="optional">`;
@@ -863,6 +890,15 @@ document.addEventListener('click', async ev => {
   const tb = ev.target.closest('[data-tab]'); if (tb) { UI.tab = tb.dataset.tab; window.scrollTo(0, 0); return render(); }
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const d = b.dataset, a = d.act, W = id => S.workouts.find(w => w.id === id);
+  if (a === 'sw') { if (!b.readOnly) return; stopwatchStart(5); TM.target = { wid: d.wid, e: +d.e, s: +d.s }; TM.label = W(d.wid).entries[+d.e].name; return drawTimer(true); }
+  if (a === 'sw-save') {
+    const g = TM.target, w = g && W(g.wid), e = w && w.entries[g.e], s = e && e.sets[g.s], ms = timerValue();
+    if (!s || ms < 1000) { timerStop(); return render(); }
+    const sec = Math.floor(ms / 1000); s.t = `${Math.floor(sec / 60)}:${pad(sec % 60)}`; s.done = true; timerStop(); save();
+    const r = S.settings.autoRest !== false ? restFor(e, w, g.e) : 0; if (r > 0) timerStart(r, 'Rest \u00b7 ' + e.name);
+    return render();
+  }
+  if (a === 'sw-type') { const g = TM.target; timerStop(); const el = g && $(`input[data-f="t"][data-wid="${g.wid}"][data-e="${g.e}"][data-s="${g.s}"]`); if (el) { el.readOnly = false; el.placeholder = 'e.g. 1:32.5'; el.focus(); } return; }
   if (a === 'tm-open') { TM.open = true; return drawTimer(true); }
   if (a === 'tm-close') { TM.open = false; return drawTimer(true); }
   if (a === 'tm-preset') return timerStart(+d.s, 'Timer');
@@ -885,7 +921,7 @@ document.addEventListener('click', async ev => {
   if (a === 'excol') { const was = UI.col[d.k]; const [wid, ei] = d.k.split(':'); const e = W(wid).entries[+ei]; const all = e.sets.length > 0 && e.sets.every(x => x.done); UI.col[d.k] = !(was ?? all); return render(); }
   if (a === 'exdone') { const e = W(d.id).entries[+d.e]; const all = e.sets.length > 0 && e.sets.every(x => x.done); for (const s of e.sets) { if (all) s.done = false; else if (!s.done) { s.done = true; tickDefaults(s, e); } } if (!all) UI.col[d.id + ':' + d.e] = true; save(); return render(); }
   if (a === 'delset') { const e = W(d.id).entries[+d.e]; if (e.sets.length > 1) { e.sets.pop(); save(); } return render(); }
-  if (a === 'addwarm') { const e = W(d.id).entries[+d.e]; e.sets.unshift({ reps: '', plus: false, pct: null, fixed: null, w: '', r: '', t: '', done: false, warm: true }); save(); return render(); }
+  if (a === 'addwarm') { const e = W(d.id).entries[+d.e]; let at = 0; e.sets.forEach((x, i) => { if (x.warm) at = i + 1; }); e.sets.splice(at, 0, { reps: '', plus: false, pct: null, fixed: null, w: '', r: '', t: '', done: false, warm: true }); save(); return render(); }
   if (a === 'subst') { const e = W(d.id).entries[+d.e]; const n = (prompt('Substitute ' + e.name + ' with:', e.name) || '').trim(); if (!n || n === e.name) return;
     e.note = ((e.note ? e.note + ' ' : '') + `(Substituted for ${e.name})`).trim(); e.name = n; e.pr = prFromName(n); e.tm = null; e.sets.forEach(s => { s.pct = null; }); save(); return render(); }
   if (a === 'addset') { const w = W(d.id), e = w.entries[+d.e], l = e.sets[e.sets.length - 1] || { reps: '' }; e.sets.push({ reps: l.reps, plus: false, pct: l.pct ?? null, fixed: l.fixed ?? null, w: '', r: '', t: '', done: false }); save(); return render(); }
@@ -1112,9 +1148,9 @@ function parseRest(str) {
   const n = +m[1], u = m[2] || '';
   return /^s/.test(u) ? n : /^m/.test(u) ? n * 60 : (n > 10 ? n : n * 60);
 }
-function timerStart(sec, label) { unlockAudio(); TM.mode = 'count'; TM.total = sec; TM.end = Date.now() + sec * 1000; TM.label = label || 'Rest'; TM.paused = false; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
-function stopwatchStart() { unlockAudio(); TM.mode = 'watch'; TM.start = Date.now(); TM.paused = false; TM.left = 0; TM.label = 'Stopwatch'; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
-function timerStop() { TM.mode = 'idle'; TM.over = false; TM.paused = false; syncWake(); drawTimer(true); }
+function timerStart(sec, label) { unlockAudio(); TM.mode = 'count'; TM.total = sec; TM.end = Date.now() + sec * 1000; TM.label = label || 'Rest'; TM.target = null; TM.lead = false; TM.paused = false; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
+function stopwatchStart(lead = 0) { unlockAudio(); TM.target = null; TM.lead = lead > 0; TM.mode = 'watch'; TM.start = Date.now() + lead * 1000; TM.paused = false; TM.left = 0; TM.label = 'Stopwatch'; TM.over = false; TM.open = false; syncWake(); drawTimer(true); }
+function timerStop() { TM.target = null; TM.lead = false; TM.mode = 'idle'; TM.over = false; TM.paused = false; syncWake(); drawTimer(true); }
 function timerValue() {
   if (TM.mode === 'count') return TM.paused ? TM.left : Math.max(0, TM.end - Date.now());
   if (TM.mode === 'watch') return TM.paused ? TM.left : Date.now() - TM.start;
@@ -1134,12 +1170,13 @@ function drawTimer(force) {
       : `<button class="tmfab" data-act="tm-open" aria-label="Timer">⏱</button>`;
     else el.innerHTML = `<div class="tmbar ${TM.over ? 'over' : ''}"><b class="tv" id="tmv"></b><span class="mute sp" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${TM.over ? esc(TM.label) + ' over. Go!' : esc(TM.label)}</span>
       ${TM.mode === 'count' && !TM.over ? `<button class="sm" data-act="tm-adj" data-d="-15">−15</button><button class="sm" data-act="tm-adj" data-d="15">+15</button>` : ''}
-      ${TM.over ? `<button class="sm" data-act="tm-again">Again</button>` : `<button class="sm" data-act="tm-pause">${TM.paused ? 'Resume' : 'Pause'}</button>`}
+      ${TM.target ? `<button class="sm pri" data-act="sw-save">Stop &amp; save</button><button class="sm" data-act="sw-type">Type it</button>` : TM.over ? `<button class="sm" data-act="tm-again">Again</button>` : `<button class="sm" data-act="tm-pause">${TM.paused ? 'Resume' : 'Pause'}</button>`}
       <button class="sm" data-act="tm-stop">✕</button></div>`;
   }
-  const v = $('#tmv'); if (v) v.textContent = TM.mode === 'watch' ? fmtClock(Math.floor(timerValue() / 1000) * 1000).replace(/^/, '') : (TM.over ? '0:00' : fmtClock(timerValue()));
+  const v = $('#tmv'); if (v) v.textContent = TM.mode === 'watch' ? (timerValue() < 0 ? 'Ready ' + Math.ceil(-timerValue() / 1000) : fmtClock(Math.floor(timerValue() / 1000) * 1000)) : (TM.over ? '0:00' : fmtClock(timerValue()));
 }
 setInterval(() => {
+  if (TM.lead && TM.mode === 'watch' && Date.now() >= TM.start) { TM.lead = false; beep(); }
   if (TM.mode === 'count' && !TM.paused && !TM.over && TM.end - Date.now() <= 0) { TM.over = true; beep(); syncWake(); drawTimer(true); }
   else drawTimer(false);
 }, 250);
